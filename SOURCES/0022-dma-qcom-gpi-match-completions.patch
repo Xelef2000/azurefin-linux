@@ -1,0 +1,83 @@
+From: Felix <felix@niederer.dev>
+Subject: [PATCH] dmaengine: qcom: gpi: match QSPI completions before retiring descriptors
+
+Check the event TRE against the pending QSPI descriptor's end pointer.
+An unmatched event must not consume the next descriptor or move its ring RP.
+Remove completed descriptors before invoking callbacks which may submit work.
+This replaces the earlier unconditional orphan-ring advancement experiment.
+
+Signed-off-by: Felix <felix@niederer.dev>
+
+diff --git a/drivers/dma/qcom/gpi.c b/drivers/dma/qcom/gpi.c
+index 43303f3..f4a8030 100644
+--- a/drivers/dma/qcom/gpi.c
++++ b/drivers/dma/qcom/gpi.c
+@@ -959,6 +959,19 @@ static void gpi_process_imed_data_event(struct gchan *gchan,
+ 		return;
+ 	}
+ 	gpi_desc = to_gpi_desc(vd);
++	if (gchan->protocol == QCOM_GPI_QSPI) {
++		void *next = tre + ch_ring->el_size;
++
++		if (next >= ch_ring->base + ch_ring->len)
++			next = ch_ring->base;
++		if (next != gpi_desc->db) {
++			spin_unlock_irqrestore(&gchan->vc.lock, flags);
++			dev_warn_ratelimited(gpii->gpi_dev->dev,
++				"QSPI ch%u: ignoring unmatched immediate completion\n",
++				gchan->chid);
++			return;
++		}
++	}
+ 	spin_unlock_irqrestore(&gchan->vc.lock, flags);
+ 
+ 	/*
+@@ -987,8 +1000,13 @@ static void gpi_process_imed_data_event(struct gchan *gchan,
+ 		result.result = DMA_TRANS_NOERROR;
+ 	result.residue = gpi_desc->len - imed_event->length;
+ 
++	spin_lock_irqsave(&gchan->vc.lock, flags);
++	list_del(&vd->node);
+ 	dma_cookie_complete(&vd->tx);
++	spin_unlock_irqrestore(&gchan->vc.lock, flags);
+ 	dmaengine_desc_get_callback_invoke(&vd->tx, &result);
++	kfree(gpi_desc);
++	return;
+ 
+ gpi_free_desc:
+ 	spin_lock_irqsave(&gchan->vc.lock, flags);
+@@ -1034,6 +1052,20 @@ static void gpi_process_xfer_compl_event(struct gchan *gchan,
+ 	}
+ 
+ 	gpi_desc = to_gpi_desc(vd);
++	if (gchan->protocol == QCOM_GPI_QSPI) {
++		void *next = ev_rp + ch_ring->el_size;
++
++		if (next >= ch_ring->base + ch_ring->len)
++			next = ch_ring->base;
++		/* A completion must identify this descriptor's final TRE. */
++		if (next != gpi_desc->db) {
++			spin_unlock_irqrestore(&gchan->vc.lock, flags);
++			dev_warn_ratelimited(gpii->gpi_dev->dev,
++				"QSPI ch%u: ignoring unmatched completion code=%u length=%u\n",
++				gchan->chid, compl_event->code, compl_event->length);
++			return;
++		}
++	}
+ 	spin_unlock_irqrestore(&gchan->vc.lock, flags);
+ 
+ 	/*
+@@ -1066,8 +1098,13 @@ static void gpi_process_xfer_compl_event(struct gchan *gchan,
+ 	result.residue = gpi_desc->len - compl_event->length;
+ 	dev_dbg(gpii->gpi_dev->dev, "Residue %d\n", result.residue);
+ 
++	spin_lock_irqsave(&gchan->vc.lock, flags);
++	list_del(&vd->node);
+ 	dma_cookie_complete(&vd->tx);
++	spin_unlock_irqrestore(&gchan->vc.lock, flags);
+ 	dmaengine_desc_get_callback_invoke(&vd->tx, &result);
++	kfree(gpi_desc);
++	return;
+ 
+ gpi_free_desc:
+ 	spin_lock_irqsave(&gchan->vc.lock, flags);

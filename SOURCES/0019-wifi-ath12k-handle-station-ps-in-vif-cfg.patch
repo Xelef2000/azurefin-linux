@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Felix <felix@niederer.dev>
+Date: Mon, 7 Sep 2026 12:05:00 +0200
+Subject: [PATCH] wifi: ath12k: handle station power save in vif_cfg_changed
+
+mac80211 routes BSS_CHANGED_PS through vif_cfg_changed(), but ath12k still
+handles it in its link-info callback. The Wi-Fi 7 ops do not register the old
+bss_info_changed callback, so WCN7850 never receives the WMI station
+power-save commands even though cfg80211 reports power save as enabled.
+
+Move station power-save setup to vif_cfg_changed() and apply it to each active
+link. This makes the callback follow BSS_CHANGED_PS's vif-wide ownership and
+also handles multi-link interfaces instead of updating only one link.
+---
+ drivers/net/wireless/ath/ath12k/mac.c | 22 ++++++++++++++++------
+ 1 file changed, 16 insertions(+), 6 deletions(-)
+
+--- a/drivers/net/wireless/ath/ath12k/mac.c
++++ b/drivers/net/wireless/ath/ath12k/mac.c
+@@ -4423,6 +4423,8 @@
+ 	return ret;
+ }
+ 
++static void ath12k_mac_vif_setup_ps(struct ath12k_link_vif *arvif);
++
+ void ath12k_mac_op_vif_cfg_changed(struct ieee80211_hw *hw,
+ 				   struct ieee80211_vif *vif,
+ 				   u64 changed)
+@@ -4492,6 +4494,20 @@
+ 			}
+ 		}
+ 	}
++
++	if (changed & BSS_CHANGED_PS) {
++		ahvif->ps = vif->cfg.ps;
++		links = ahvif->links_map;
++
++		for_each_set_bit(link_id, &links, IEEE80211_MLD_MAX_NUM_LINKS) {
++			arvif = wiphy_dereference(hw->wiphy, ahvif->link[link_id]);
++			if (!arvif || !arvif->ar ||
++			    !arvif->ar->ab->hw_params->supports_sta_ps)
++				continue;
++
++			ath12k_mac_vif_setup_ps(arvif);
++		}
++	}
+ }
+ EXPORT_SYMBOL(ath12k_mac_op_vif_cfg_changed);
+ 
+@@ -4753,7 +4769,6 @@
+ {
+ 	struct ath12k_vif *ahvif = arvif->ahvif;
+ 	struct ieee80211_vif *vif = ath12k_ahvif_to_vif(ahvif);
+-	struct ieee80211_vif_cfg *vif_cfg = &vif->cfg;
+ 	struct ath12k_link_vif *tx_arvif;
+ 	struct cfg80211_chan_def def;
+ 	u32 param_id, param_value;
+@@ -5092,11 +5107,6 @@
+ 
+ 	ath12k_mac_fils_discovery(arvif, info);
+ 
+-	if (changed & BSS_CHANGED_PS &&
+-	    ar->ab->hw_params->supports_sta_ps) {
+-		ahvif->ps = vif_cfg->ps;
+-		ath12k_mac_vif_setup_ps(arvif);
+-	}
+ }
+ 
+ static struct ath12k_vif_cache *ath12k_ahvif_get_link_cache(struct ath12k_vif *ahvif,
+-- 
+2.51.0

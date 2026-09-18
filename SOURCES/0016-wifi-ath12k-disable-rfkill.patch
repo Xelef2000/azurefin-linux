@@ -1,0 +1,18 @@
+From: Felix <felix@niederer.dev>
+Subject: [PATCH] wifi: ath12k: disable firmware rfkill configuration
+
+The WCN7850 firmware on X1E80100 laptops reports a permanent hardware rfkill
+state even though no hardware radio switch exists. Follow the workaround used
+by nix1e and skip registration of the firmware rfkill handler.
+
+--- a/drivers/net/wireless/ath/ath12k/core.c
++++ b/drivers/net/wireless/ath/ath12k/core.c
+@@ -77,6 +77,8 @@ static int ath12k_core_rfkill_config(struct ath12k_base *ab)
+ 	if (!(ab->target_caps.sys_cap_info & WMI_SYS_CAP_INFO_RFKILL))
+ 		return 0;
+ 
++	return 0;
++
+ 	if (ath12k_acpi_get_disable_rfkill(ab))
+ 		return 0;
+ 

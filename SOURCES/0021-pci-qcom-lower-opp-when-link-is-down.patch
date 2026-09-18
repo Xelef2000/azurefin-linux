@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Felix <felix@niederer.dev>
+Date: Mon, 7 Sep 2026 14:35:00 +0200
+Subject: [PATCH] PCI: qcom: lower OPP when the link is down
+
+The Qualcomm PCIe host driver selects the highest OPP before link training.
+When training leaves the link down, qcom_pcie_icc_opp_update() returns without
+replacing that temporary vote. On Hamoa this can leave an unused eight-lane
+controller requesting the Gen4 x8 memory bandwidth indefinitely.
+
+Select the lowest available OPP when no data link is active. Controllers with
+an active link continue to select the OPP matching negotiated speed and width.
+---
+ drivers/pci/controller/dwc/pcie-qcom.c | 17 +++++++++++++++--
+ 1 file changed, 15 insertions(+), 2 deletions(-)
+
+--- a/drivers/pci/controller/dwc/pcie-qcom.c
++++ b/drivers/pci/controller/dwc/pcie-qcom.c
+@@ -1674,9 +1674,22 @@ static void qcom_pcie_icc_opp_update(struct qcom_pcie *pcie)
+ 	offset = dw_pcie_find_capability(pci, PCI_CAP_ID_EXP);
+ 	status = readw(pci->dbi_base + offset + PCI_EXP_LNKSTA);
+ 
+-	/* Only update constraints if link is up. */
+-	if (!(status & PCI_EXP_LNKSTA_DLLLA))
++	if (!(status & PCI_EXP_LNKSTA_DLLLA)) {
++		if (pcie->use_pm_opp) {
++			freq_kbps = 0;
++			opp = dev_pm_opp_find_freq_ceil(pci->dev, &freq_kbps);
++			if (IS_ERR(opp))
++				return;
++
++			ret = dev_pm_opp_set_opp(pci->dev, opp);
++			if (ret)
++				dev_err(pci->dev,
++					"Failed to set minimum OPP for down link: %d\n",
++					ret);
++			dev_pm_opp_put(opp);
++		}
+ 		return;
++	}
+ 
+ 	speed = FIELD_GET(PCI_EXP_LNKSTA_CLS, status);
+ 	width = FIELD_GET(PCI_EXP_LNKSTA_NLW, status);
+-- 
+2.51.0

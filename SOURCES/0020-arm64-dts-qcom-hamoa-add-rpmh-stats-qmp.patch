@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Felix <felix@niederer.dev>
+Date: Mon, 7 Sep 2026 14:20:00 +0200
+Subject: [PATCH] arm64: dts: qcom: hamoa: add AOSS QMP to RPMh stats
+
+Recent Qualcomm SoCs require an AOSS QMP freqsync request before the DDR
+statistics in message RAM contain current duration values. Without the QMP
+phandle, all Hamoa DDR frequency and low-power durations remain zero.
+
+Connect the RPMh statistics node to AOSS so qcom_stats can synchronize the
+DDR counters when they are read.
+---
+ arch/arm64/boot/dts/qcom/hamoa.dtsi | 1 +
+ 1 file changed, 1 insertion(+)
+
+--- a/arch/arm64/boot/dts/qcom/hamoa.dtsi
++++ b/arch/arm64/boot/dts/qcom/hamoa.dtsi
+@@ -6071,6 +6071,7 @@
+ 		sram@c3f0000 {
+ 			compatible = "qcom,rpmh-stats";
+ 			reg = <0 0x0c3f0000 0 0x400>;
++			qcom,qmp = <&aoss_qmp>;
+ 		};
+ 
+ 		spmi: arbiter@c400000 {
+-- 
+2.51.0

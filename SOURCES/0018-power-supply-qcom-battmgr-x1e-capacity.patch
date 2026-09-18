@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000018 Mon Sep 17 00:00:00 2001
+From: Felix <felix@niederer.dev>
+Date: Sun, 6 Sep 2026 01:40:00 +0200
+Subject: [PATCH] power: supply: qcom_battmgr: expose capacity on X1E80100
+
+The SC8280XP-style status response used by X1E80100 already calculates and
+stores status.percent, and the common property getter already knows how to
+return it. The X1E80100 property list simply omits CAPACITY, leaving userspace
+to reconstruct percentage from the coarser energy values.
+
+Expose the existing value. This fix is also present in the proposed Qualcomm
+multi-port USB-C battery-manager series.
+
+Link: https://lore.kernel.org/linux-pm/20260806-b4-battmgr-multiport-usb-v2-1-1a6dd1e06cc2@oss.qualcomm.com/
+Signed-off-by: Felix <felix@niederer.dev>
+---
+ drivers/power/supply/qcom_battmgr.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
+index 490137a23d00..847620a9a37a 100644
+--- a/drivers/power/supply/qcom_battmgr.c
++++ b/drivers/power/supply/qcom_battmgr.c
+@@ -849,6 +849,7 @@ static const enum power_supply_property x1e80100_bat_props[] = {
+ 	POWER_SUPPLY_PROP_STATUS,
+ 	POWER_SUPPLY_PROP_PRESENT,
+ 	POWER_SUPPLY_PROP_TECHNOLOGY,
++	POWER_SUPPLY_PROP_CAPACITY,
+ 	POWER_SUPPLY_PROP_CYCLE_COUNT,
+ 	POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN,
+ 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
+-- 
+2.51.0

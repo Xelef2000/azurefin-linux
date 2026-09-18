@@ -1,0 +1,37 @@
+From: Felix <felix@niederer.dev>
+Subject: usb: typec: ps883x: keep the retimer powered for Romulus testing
+
+Linux 7.2 powers the PS883x down for SAFE and USB2 notifications.  On the
+Microsoft Romulus laptops, the charger_pd handover is followed by loss of the
+USB data path, while the Ubuntu reference kernel keeps the retimer powered.
+
+Temporarily keep the retimer powered so this can be tested independently of
+the other Ubuntu/mainline differences.  This patch is not intended for
+upstreaming without confirming the hardware interaction and narrowing the
+affected systems.
+
+--- a/drivers/usb/typec/mux/ps883x.c
++++ b/drivers/usb/typec/mux/ps883x.c
+@@ -236,12 +236,10 @@ static int ps883x_set(struct ps883x_retimer *retimer, struct typec_retimer_state
+ 	} else {
+ 		switch (state->mode) {
+ 		/* SAFE can be transient or point to an actual disconnect */
+ 		case TYPEC_STATE_SAFE:
+-			reset = retimer->orientation == TYPEC_ORIENTATION_NONE;
+ 			break;
+ 		/* USB2 pins don't even go through this chip */
+ 		case TYPEC_MODE_USB2:
+-			reset = true;
+ 			break;
+ 		case TYPEC_STATE_USB:
+ 		case TYPEC_MODE_USB3:
+@@ -452,9 +450,6 @@ static int ps883x_probe(struct i2c_client *client)
+ 		}
+ 	}
+ 
+-	/* Keep the retimer in reset until a Type-C notification comes */
+-	ps883x_reset(retimer);
+-
+ 	sw_desc.drvdata = retimer;
+ 	sw_desc.fwnode = dev_fwnode(dev);
+ 	sw_desc.set = ps883x_sw_set;
