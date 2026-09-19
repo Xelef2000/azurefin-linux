@@ -9,7 +9,7 @@
 
 Name:           kernel-azurefin
 Version:        7.2
-Release:        1%{?dist}
+Release:        %{?azurefin_release}%{!?azurefin_release:1}%{?dist}
 Summary:        Surface Laptop 7 13-inch kernel for Azurefin
 License:        GPL-2.0-only
 URL:            https://github.com/Xelef2000/azurefin-linux
@@ -46,9 +46,10 @@ BuildRequires:  llvm
 BuildRequires:  lld
 BuildRequires:  rust >= 1.97
 BuildRequires:  rust-src
+BuildRequires:  rustfmt
 BuildRequires:  bindgen-cli
 BuildRequires:  make gcc binutils bc bison flex perl python3
-BuildRequires:  openssl-devel elfutils-libelf-devel dwarves
+BuildRequires:  openssl openssl-devel elfutils-libelf-devel dwarves
 BuildRequires:  kmod findutils diffutils zstd rsync cpio
 Provides:       kernel = %{version}-%{release}
 Provides:       kernel-core = %{version}-%{release}

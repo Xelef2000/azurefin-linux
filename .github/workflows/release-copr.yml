@@ -1,0 +1,65 @@
+name: Release to COPR
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+concurrency:
+  group: copr-release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+jobs:
+  submit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container: registry.fedoraproject.org/fedora:44
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Install source-RPM and COPR tools
+        run: dnf5 install -y git rpm-build curl copr-cli
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - name: Validate tag and derive RPM release
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "Expected a tag such as v0.1.0" >&2; exit 1;
+          }
+          printf 'RPM_RELEASE=1.%s\n' "${RELEASE_TAG#v}" >> "$GITHUB_ENV"
+      - name: Build verified-source SRPMs
+        run: bash scripts/make-srpm.sh
+      - name: Retain source RPMs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: srpms-${{ github.event.release.tag_name }}
+          path: work/SRPMS/*.src.rpm
+          if-no-files-found: error
+          retention-days: 30
+      - name: Submit to existing COPR projects
+        shell: bash
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: |
+          set -euo pipefail
+          [[ -n "$COPR_CONFIG" ]] || { echo "Missing COPR_CONFIG secret" >&2; exit 1; }
+          umask 077
+          config=$(mktemp)
+          trap 'rm -f -- "$config"' EXIT
+          printf '%s\n' "$COPR_CONFIG" > "$config"
+          unset COPR_CONFIG
+          [[ "$(copr-cli --config "$config" whoami)" == xelef2000 ]]
+          shopt -s nullglob
+          for entry in kernel-azurefin:azurefin-kernel; do
+            package=${entry%:*}
+            project=${entry#*:}
+            files=(work/SRPMS/"$package"-*-"$RPM_RELEASE".fc44.src.rpm)
+            [[ ${#files[@]} -eq 1 ]] || {
+              echo "Expected exactly one SRPM for $package" >&2; exit 1;
+            }
+            copr-cli --config "$config" build --nowait --chroot fedora-44-aarch64 \
+              "xelef2000/$project" "${files[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          printf '\nCOPR jobs submitted; binary build results must be checked in COPR.\n' >> "$GITHUB_STEP_SUMMARY"
