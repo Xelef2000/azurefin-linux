@@ -1,0 +1,25 @@
+Subject: [PATCH] media: preserve SM6350 legacy PHY and remove unused variable
+
+The imported PHY API conversion missed SM6350's legacy flag. Preserve its
+existing behaviour, and remove the shadowed iterator reported by Clang.
+
+--- a/drivers/media/platform/qcom/camss/camss.c
++++ b/drivers/media/platform/qcom/camss/camss.c
+@@ -5662,6 +5662,7 @@
+ static const struct camss_resources sm6350_resources = {
+ 	.version = CAMSS_6350,
+ 	.pd_name = "top",
++	.legacy_phy = true,
+ 	.csiphy_res = csiphy_res_sm6350,
+ 	.csid_res = csid_res_sm6350,
+ 	.vfe_res = vfe_res_sm6350,
+--- a/drivers/phy/qualcomm/phy-qcom-mipi-csi2-core.c
++++ b/drivers/phy/qualcomm/phy-qcom-mipi-csi2-core.c
+@@ -150,7 +150,6 @@
+ static int phy_qcom_mipi_csi2_power_off(struct phy *phy)
+ {
+ 	struct mipi_csi2phy_device *csi2phy = phy_get_drvdata(phy);
+-	int i;
+ 
+ 	for (int i = 0; i < csi2phy->num_pds; i++)
+ 		dev_pm_genpd_set_performance_state(csi2phy->pds[i], 0);
