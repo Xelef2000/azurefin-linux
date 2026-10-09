@@ -9,7 +9,7 @@
 
 Name:           kernel-azurefin
 Version:        7.2
-Release:        %{?azurefin_release}%{!?azurefin_release:1}%{?dist}
+Release:        %{?azurefin_release}%{!?azurefin_release:2}%{?dist}
 Summary:        Surface Laptop 7 13-inch kernel for Azurefin
 License:        GPL-2.0-only
 URL:            https://github.com/Xelef2000/azurefin-linux
@@ -39,6 +39,15 @@ Patch21:         0021-pci-qcom-lower-opp-when-link-is-down.patch
 Patch22:         0022-dma-qcom-gpi-match-completions.patch
 Patch23:         0023-spi-geni-qcom-preserve-qspi-event-state.patch
 Patch24:         0024-dma-qcom-gpi-order-ring-access.patch
+Patch25:         0025-arm64-dts-qcom-hamoa-camcc.patch
+Patch26:         0026-phy-qcom-mipi-csi2.patch
+Patch27:         0027-media-camss-legacy-phy-flag.patch
+Patch28:         0028-media-camss-phy-api.patch
+Patch29:         0029-media-camss-x1e-phy-api.patch
+Patch30:         0030-arm64-dts-qcom-hamoa-cci.patch
+Patch31:         0031-arm64-dts-qcom-hamoa-camss.patch
+Patch32:         0032-arm64-dts-qcom-romulus-camera.patch
+Patch33:         0033-media-camera-backport-cleanups.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22
@@ -68,6 +77,7 @@ cp %{SOURCE1} .config
 # filesystem integrity facility used by modern image-based installations.
 scripts/config --set-str LOCALVERSION "-azurefin.%{release}"
 scripts/config --disable LOCALVERSION_AUTO --enable FS_VERITY
+scripts/config --module VIDEO_OV02C10 --module PHY_QCOM_MIPI_CSI2
 make ARCH=arm64 LLVM=1 olddefconfig
 
 %build
@@ -91,10 +101,14 @@ rm -f %{buildroot}/usr/lib/modules/"$kver"/build \
 depmod -b %{buildroot}/usr "$kver"
 
 %check
+grep -qx 'CONFIG_EXTRA_FIRMWARE=""' .config
+test ! -d %{buildroot}/usr/lib/firmware
 grep -qx CONFIG_SECURITY_SELINUX=y .config
 grep -qx CONFIG_EFI_STUB=y .config
 grep -qx CONFIG_HOTPLUG_PCI_PCIE=y .config
 grep -qx CONFIG_FS_VERITY=y .config
+grep -qx CONFIG_VIDEO_OV02C10=m .config
+grep -qx CONFIG_PHY_QCOM_MIPI_CSI2=m .config
 test -s arch/arm64/boot/dts/qcom/x1e80100-microsoft-romulus13.dtb
 test -s arch/arm64/boot/Image
 # Retain the machine driver's upstream amplifier limits, independent of UCM.
