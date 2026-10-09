@@ -4,6 +4,10 @@ A custom Linux kernel RPM for **Fedora 44 aarch64 on the Surface Laptop 7
 13-inch (Romulus13)**. It supplies the kernel used by
 [Azurefin](https://github.com/Xelef2000/azurefin).
 
+This branch prepares the rebase to **ELLX Linux 7.3.0-rc3**. See
+[REBASE-7.3.0-rc3.md](REBASE-7.3.0-rc3.md) for patch decisions and validation.
+It has not been boot-tested on a Surface.
+
 ## For users
 
 Install the complete Azurefin system using its
@@ -35,7 +39,8 @@ bash scripts/make-srpm.sh
 
 The script downloads and verifies the pinned Linux source and writes a source
 RPM under `work/SRPMS/`. To use an existing source archive, set
-`KERNEL_SOURCE=/path/to/linux-7.2.tar.gz`; it is still checksum-verified.
+`KERNEL_SOURCE=/path/to/557ed1f34df3fe9abe544955d672da28898b1311.tar.gz`;
+it is still checksum-verified.
 
 Build the SRPM using Fedora 44 aarch64 in COPR or mock. Native ARM64 execution
 is not needed merely to generate the source RPM. See
@@ -54,7 +59,8 @@ selection. No Microsoft-extracted firmware is bundled in the kernel.
 - The [SPI-HID v4 series](https://lore.kernel.org/all/20260609-send-upstream-v4-0-b843d5e6ced3@chromium.org/)
   is the original submitted driver series used by that integration.
 - [ELLX-Kernel](https://github.com/ProgrammerIn-wonderland/ELLX-Kernel) supplies
-  the camera PHY/CAMSS backports; patches 25–31 retain commit IDs and authorship.
+  the pinned 7.3.0-rc3 base, including QSPI support and camera PHY/CAMSS
+  backports. Azurefin retains its existing SPI-HID transport as a separate patch.
 - [Bryce Hoehn's camera work](https://github.com/bryce-hoehn/linux-surface-laptop-7/blob/main/patches/outgoing/ov02c10/0004-OV02C10-camera-device-tree.patch)
   supplies the Romulus camera wiring.
 - Battery reporting follows the
@@ -62,4 +68,5 @@ selection. No Microsoft-extracted firmware is bundled in the kernel.
 - Azurefin's additional DMA completion/order, SPI resume, power-management and
   compatibility fixes are identified in the patch headers.
 
-Patch files and license notices preserve the detailed attribution.
+Patch files and license notices preserve the detailed attribution. The rebase
+notes map the previous patches to their replacements or the ELLX base.

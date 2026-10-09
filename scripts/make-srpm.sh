@@ -4,15 +4,16 @@ repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 work="$repo/work"
 mkdir -p "$work"/{BUILD,BUILDROOT,RPMS,SRPMS,SOURCES,SPECS}
 cp "$repo"/SOURCES/* "$work/SOURCES/"
-archive="$work/SOURCES/linux-7.2.tar.gz"
+source_commit=557ed1f34df3fe9abe544955d672da28898b1311
+archive="$work/SOURCES/$source_commit.tar.gz"
 if [[ -n ${KERNEL_SOURCE:-} ]]; then
     cp -- "$KERNEL_SOURCE" "$archive"
 elif [[ ! -f "$archive" ]]; then
     curl --fail --location --retry 3 --output "$archive" \
-        https://git.kernel.org/torvalds/t/linux-7.2.tar.gz
+        "https://github.com/ProgrammerIn-wonderland/ELLX-Kernel/archive/$source_commit.tar.gz"
 fi
 printf '%s  %s\n' \
-    52d5aa7f94f6aa6141debf4ceb4fc7a2e75505a7cd38b8854e501be83c2b57863020f463f2fdb2fc93667e6cfe13274d077e5207a611e4797bd9404ee0e64c58 \
+    9f1bfabb1dd9a9d248b1019f8675c4331e16ef9b4cb209e2f512e15f192bf0d2c521c7c298fbfaa2830a1a63db3f9696db61442b29f2f4b31b13730d0cf9836d \
     "$archive" | sha512sum --check
 spec="$repo/kernel-azurefin.spec"
 if [[ -n ${RPM_RELEASE:-} ]]; then
