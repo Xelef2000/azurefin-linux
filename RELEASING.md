@@ -17,7 +17,9 @@ The workflow does not create or change projects.
 ## Release numbering
 
 The source version remains in each RPM spec. Tag v0.1.0 sets the RPM Release
-to 100.0.1.0.fc44. The 100 prefix sorts after local releases 1, 2 and 3;
+to 100.0.1.0.1.fc44. An alpha tag such as v0.0.1-alpha uses
+100.0.0.1.0.fc44; the final stage number is 0 for alpha and 1 for stable.
+The 100 prefix sorts after local releases 1, 2 and 3;
 otherwise the first tagged build could be treated as a downgrade.
 
 Before SRPM upload or COPR submission, staged sources pass the release content

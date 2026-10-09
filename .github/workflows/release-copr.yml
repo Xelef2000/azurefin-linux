@@ -25,10 +25,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
-            echo "Expected a tag such as v0.1.0" >&2; exit 1;
+          [[ "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-alpha)?$ ]] || {
+            echo "Expected vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-alpha" >&2; exit 1;
           }
-          printf 'RPM_RELEASE=100.%s\n' "${RELEASE_TAG#v}" >> "$GITHUB_ENV"
+          version=${BASH_REMATCH[1]}
+          stage=1
+          [[ -z ${BASH_REMATCH[2]} ]] || stage=0
+          printf 'RPM_RELEASE=100.%s.%s\n' "$version" "$stage" >> "$GITHUB_ENV"
       - name: Build verified-source SRPMs
         run: bash scripts/make-srpm.sh
       - name: Audit sources before uploading or submitting
