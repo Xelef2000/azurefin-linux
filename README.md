@@ -1,49 +1,65 @@
 # Azurefin kernel
 
-Experimental Surface Laptop 7 **13-inch** kernel RPM for Fedora 44 aarch64.
-Imported from pmaports commit `1ff232fcf1659952054ac0384dfc0e0b83041aa6`
-(`linux-microsoft-romulus` 7.2-r14). All 24 patches and the baseline config
-are retained verbatim in SOURCES; the spec changes the release suffix and
-enables FS_VERITY during preparation. No PSR or CPU-parking experiments are added.
+A custom Linux kernel RPM for **Fedora 44 aarch64 on the Surface Laptop 7
+13-inch (Romulus13)**. It supplies the kernel used by
+[Azurefin](https://github.com/Xelef2000/azurefin).
 
-Revision 2 adds experimental OV02C10 camera enablement: CAMCC/CCI/CAMSS
-device-tree definitions, the Qualcomm MIPI CSI2 PHY backport and CAMSS PHY API
-support, and the Romulus sensor wiring. The OV02C10 and CSI2 PHY modules are
-enabled in the spec; the imported pmOS config and patches remain unchanged.
-The new patches retain their upstream authorship. Patches 25–31 come from
-[ELLX-Kernel](https://github.com/ProgrammerIn-wonderland/ELLX-Kernel), with
-their exact commit IDs in the patch headers; patch 32 comes from
-[the Surface camera work](https://github.com/bryce-hoehn/linux-surface-laptop-7/issues/4#issuecomment-4209934103).
-Patch 33 preserves SM6350's legacy PHY behaviour and removes an unused variable.
+## For users
 
-Local validation: the Romulus13 DTB, OV02C10, CSI2 PHY and CAMSS objects compile
-against 7.2. The full Fedora 44 aarch64 RPM build passed in
-[COPR build 11084274](https://copr.fedorainfracloud.org/coprs/build/11084274).
-Basic on-device capture was confirmed on 2026-10-06. One boot lacked battery
-readings and audio: the battery getters returned EAGAIN while the power-service
-ready state was absent. Reloading qcom_pd_mapper did not recover it; a reboot
-restored battery, USB-C power reporting and audio while camera capture still
-worked. Treat this as an unresolved intermittent startup issue, not a fixed
-regression or proof that the camera patch caused it. Failed/recovered logs are
-retained locally under mss7/images/romulus-camera.QWlvAp0x/.
-Colour/flicker tuning and the libcamera sensor tuning patches are deliberately
-deferred. The camera indicator still needs verification before declaring
-camera support complete. No camera capture is started automatically.
+Install the complete Azurefin system using its
+[installation guide](https://github.com/Xelef2000/azurefin#installation).
+This kernel RPM alone does not configure firmware, the device tree or the
+initramfs needed to boot a Surface.
 
-COPR: https://copr.fedorainfracloud.org/coprs/xelef2000/azurefin-kernel/
+Packages are built in
+[the azurefin-kernel COPR](https://copr.fedorainfracloud.org/coprs/xelef2000/azurefin-kernel/).
+
+## Hardware support
+
+The patch set adds Surface touch input and DMA/SPI fixes, Wi-Fi and USB
+workarounds, power reporting and experimental OV02C10 camera support.
+Encrypted internal-SSD boot and basic camera capture have been tested as part
+of Azurefin. The 15-inch model and Secure Boot are not validated.
+
+Camera colour/flicker tuning, suspend battery drain and intermittent device
+initialization remain open issues. Speaker gain limits are retained; this is
+not a complete thermal speaker-protection implementation.
 
 ## Build
 
-Run `bash scripts/make-srpm.sh` to download and verify the pinned kernel
-source and build a source RPM. Set `KERNEL_SOURCE` to an existing 7.2 source
-archive to avoid downloading it. The source archive is verified in either case.
-Build the resulting SRPM in Fedora 44 aarch64 (COPR or mock); native host
-compilation is not required for SRPM generation.
+On a host with Bash, curl and RPM build tools:
 
-The kernel RPM deliberately does not run kernel-install or dracut scriptlets.
-The Azurefin image must install it, generate a generic initramfs including the
-Romulus firmware and input/display dependencies, and arrange DTB selection.
-Secure Boot signing, FDE boot and physical device operation are not validated.
+```sh
+bash scripts/make-srpm.sh
+```
 
-The PCIe hotplug option is inherited from the current pmOS sleep experiment;
-this is not a claim that suspend battery drain is solved.
+The script downloads and verifies the pinned Linux source and writes a source
+RPM under `work/SRPMS/`. To use an existing source archive, set
+`KERNEL_SOURCE=/path/to/linux-7.2.tar.gz`; it is still checksum-verified.
+
+Build the SRPM using Fedora 44 aarch64 in COPR or mock. Native ARM64 execution
+is not needed merely to generate the source RPM. See
+[RELEASING.md](RELEASING.md) for tagged-release automation.
+
+The package does not run kernel-install or dracut scriptlets. The OS image
+builder is responsible for firmware, initramfs generation and Romulus13 DTB
+selection. No Microsoft-extracted firmware is bundled in the kernel.
+
+## Code origins
+
+- [Linux](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/)
+  supplies the base kernel and existing Qualcomm/Surface platform support.
+- [nix1e](https://github.com/orvitpng/nix1e) supplies the reference QSPI/GPI
+  changes, SPI-HID integration and Wi-Fi workaround.
+- The [SPI-HID v4 series](https://lore.kernel.org/all/20260609-send-upstream-v4-0-b843d5e6ced3@chromium.org/)
+  is the original submitted driver series used by that integration.
+- [ELLX-Kernel](https://github.com/ProgrammerIn-wonderland/ELLX-Kernel) supplies
+  the camera PHY/CAMSS backports; patches 25–31 retain commit IDs and authorship.
+- [Bryce Hoehn's camera work](https://github.com/bryce-hoehn/linux-surface-laptop-7/blob/main/patches/outgoing/ov02c10/0004-OV02C10-camera-device-tree.patch)
+  supplies the Romulus camera wiring.
+- Battery reporting follows the
+  [Qualcomm battery-manager series](https://lore.kernel.org/linux-pm/20260806-b4-battmgr-multiport-usb-v2-1-1a6dd1e06cc2@oss.qualcomm.com/).
+- Azurefin's additional DMA completion/order, SPI resume, power-management and
+  compatibility fixes are identified in the patch headers.
+
+Patch files and license notices preserve the detailed attribution.
