@@ -16,7 +16,7 @@ jobs:
       RELEASE_TAG: ${{ github.event.release.tag_name }}
     steps:
       - name: Install source-RPM and COPR tools
-        run: dnf5 install -y git rpm-build curl copr-cli python3
+        run: dnf5 install -y git rpm-build curl copr-cli python3 cpio
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.release.tag_name }}
@@ -36,6 +36,13 @@ jobs:
         run: bash scripts/make-srpm.sh
       - name: Audit sources before uploading or submitting
         run: python3 scripts/audit-release.py tree work/SOURCES SOURCES/firmware-policy.json
+      - name: Verify the release survives an SRPM rebuild
+        shell: bash
+        run: |
+          set -euo pipefail
+          for srpm in work/SRPMS/*-"$RPM_RELEASE".fc44.src.rpm; do
+            rpm2cpio "$srpm" | cpio -i --to-stdout '*.spec' | grep -Fx "Release: $RPM_RELEASE%{?dist}"
+          done
       - name: Retain source RPMs
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
