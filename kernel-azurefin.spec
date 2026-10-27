@@ -109,6 +109,10 @@ grep -qx CONFIG_HOTPLUG_PCI_PCIE=y .config
 grep -qx CONFIG_FS_VERITY=y .config
 grep -qx CONFIG_VIDEO_OV02C10=m .config
 grep -qx CONFIG_PHY_QCOM_MIPI_CSI2=m .config
+# Firewalld's inet-family IPv6 reverse-path filter requires this module;
+# separate IPv4/IPv6 FIB modules do not provide the inet expression.
+grep -qx CONFIG_NFT_FIB_INET=m .config
+test -s net/netfilter/nft_fib_inet.ko
 test -s arch/arm64/boot/dts/qcom/x1e80100-microsoft-romulus13.dtb
 test -s arch/arm64/boot/Image
 # Retain the machine driver's upstream amplifier limits, independent of UCM.
