@@ -113,6 +113,9 @@ grep -qx CONFIG_PHY_QCOM_MIPI_CSI2=m .config
 # separate IPv4/IPv6 FIB modules do not provide the inet expression.
 grep -qx CONFIG_NFT_FIB_INET=m .config
 test -s net/netfilter/nft_fib_inet.ko
+# FedoraWorkstation enables samba-client, including its NetBIOS helper.
+grep -qx CONFIG_NF_CONNTRACK_NETBIOS_NS=m .config
+test -s net/netfilter/nf_conntrack_netbios_ns.ko
 test -s arch/arm64/boot/dts/qcom/x1e80100-microsoft-romulus13.dtb
 test -s arch/arm64/boot/Image
 # Retain the machine driver's upstream amplifier limits, independent of UCM.
