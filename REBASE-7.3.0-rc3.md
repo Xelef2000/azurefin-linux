@@ -83,6 +83,21 @@ with focused compilation logs under the original checkout's
 
 ## Reproduce and finish validation
 
+### Hardware candidate result (2026-11-01)
+
+COPR retry [11240203](https://copr.fedorainfracloud.org/coprs/build/11240203)
+completed successfully, including RPM checks. The signed v0.0.17-alpha base
+booted on the 13-inch device with full-disk encryption and the persistent
+firmware store intact. Wi-Fi and USB Ethernet connected, no systemd units
+failed, and battery reporting, camera enumeration and both iptsd instances
+were present. The user confirmed multitouch after another fresh boot.
+
+An earlier transient loss of multitouch gestures recovered without intervention.
+This is unresolved, not a confirmed fix. Suspend/resume, camera capture and
+speaker playback have not been revalidated on this kernel. Boot logs also
+contain SPI-HID readiness, panel and trace-event warnings requiring follow-up.
+The user approved promoting this kernel with these limitations recorded.
+
 ### Full-build failure and retry
 
 COPR build 11240039 failed compiling `ubuntu/igh-ecat/master/eoe_request.o`:
