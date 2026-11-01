@@ -1,0 +1,15 @@
+Subject: [PATCH] ubuntu: igh-ecat: check compiler support for warning flag
+
+Clang does not implement GCC's -Wmaybe-uninitialized. With CONFIG_WERROR,
+the unconditional flag prevents the EtherCAT master from compiling.
+Keep the warning on compilers that support it without weakening WERROR.
+
+--- a/ubuntu/igh-ecat/master/Makefile
++++ b/ubuntu/igh-ecat/master/Makefile
+@@ -1,5 +1,5 @@
+ ccflags-y := -I$(src)/../ \
+-	-Wmaybe-uninitialized
++	$(call cc-option,-Wmaybe-uninitialized)
+ 
+ obj-$(CONFIG_IGH_ECAT) += ec_master.o
+ 

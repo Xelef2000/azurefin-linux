@@ -9,7 +9,7 @@
 
 Name:           kernel-azurefin
 Version:        7.3.0~rc3
-Release:        %{?azurefin_release}%{!?azurefin_release:1}%{?dist}
+Release:        %{?azurefin_release}%{!?azurefin_release:2}%{?dist}
 Summary:        Surface Laptop 7 13-inch kernel for Azurefin
 License:        GPL-2.0-only
 URL:            https://github.com/Xelef2000/azurefin-linux
@@ -27,6 +27,7 @@ Patch22:         0022-dma-qcom-gpi-match-completions.patch
 Patch23:         0023-spi-geni-qcom-preserve-qspi-event-state.patch
 Patch24:         0024-dma-qcom-gpi-order-ring-access.patch
 Patch33:         0033-media-camera-backport-cleanups.patch
+Patch34:         0034-ubuntu-igh-ecat-check-warning-support.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22

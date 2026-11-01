@@ -83,6 +83,19 @@ with focused compilation logs under the original checkout's
 
 ## Reproduce and finish validation
 
+### Full-build failure and retry
+
+COPR build 11240039 failed compiling `ubuntu/igh-ecat/master/eoe_request.o`:
+the inherited EtherCAT Makefile unconditionally passed the GCC-only warning
+`-Wmaybe-uninitialized` to Clang with WERROR enabled. Patch 0034 uses
+`cc-option` to retain the warning only on supporting compilers. No drivers or
+global warning checks were disabled. The previously failing AArch64 object
+now compiles locally with `/usr/bin/clang` and `/usr/bin/gcc` as HOSTCC (the
+Nix-wrapped host compiler cannot be used for this cross-build).
+
+The retry uses RPM release 2; its source checksum and content audit pass.
+Full RPM compilation, packaging checks, and hardware testing remain required.
+
 ### Resumed validation (2026-11-01)
 
 - Rechecked ELLX's `7.3.0-rc3` branch: its tip remains the pinned
