@@ -1,8 +1,8 @@
 # Read-only SCM storage experiment
 
 This testing branch investigates whether Linux can read factory provisioning
-records through Qualcomm secure firmware on Surface Laptop 7 13-inch. Surface
-compatibility is not established. Read-only commands can still expose firmware
+records through Qualcomm secure firmware on Surface Laptop 7 13-inch. A first
+hardware test succeeded on 2026-11-01. Read-only commands can still expose firmware
 bugs or hang a machine; keep a bootable rollback deployment.
 
 ## Provenance
@@ -31,8 +31,31 @@ retains its TrustZone shared-memory allocation and adds endian conversion.
 ## Validation and test sequence
 
 Focused ARM64 Clang compilation of qcom_scm.o and qcom_scm_storage.o passes
-against the pinned ELLX source with Azurefin patches. Full RPM build and actual
-hardware compatibility remain to be tested.
+against the pinned ELLX source with Azurefin patches. Full RPM build 11241073
+and the first hardware probe passed.
+
+### 2026-11-01 hardware result
+
+Tested kernel `7.3.0-rc3-azurefin.100.0.0.3.0.1.fc44`, signed image
+`v0.0.19-alpha` (image revision `9e478b0f2cc70c73c85d47e8a13ba15416837c91`).
+Firmware-store verification passed and no systemd units failed.
+
+- Module was absent after boot. Loading without opt-in returned EPERM.
+- Explicit `probe_readonly=1` succeeded, exposing 64 MiB storage as MTD ROM,
+  flags `0x1000` (NO_ERASE, without WRITEABLE), erase geometry 4096 bytes.
+- Bounded read-only access through `/dev/mtd0ro` found a GPT with 4096-byte
+  logical sectors. Header and partition-table CRCs validated.
+- Both DPP and DPP_BACKUP contained a single QCOM/BT.Provision record.
+  RWFS bounds, record size and version/length prefix validated. Both copies
+  agreed and matched the independently recorded Windows/UEFI factory address.
+- No unrelated provisioning payloads were read or dumped. No firmware writes,
+  erase attempts, Bluetooth changes or device-tree changes were performed.
+- All readers closed; module unloaded successfully, removing the MTD device.
+
+This establishes runtime factory-address retrieval on this tested machine,
+not automatic Bluetooth setup or broad platform compatibility. Keep the probe
+manual until a bounded userspace reader and integration are reviewed. This
+candidate remains outside the normal update channel.
 
 Use an isolated COPR build and candidate image, not the normal update channel.
 After booting the candidate and checking normal hardware operation:
