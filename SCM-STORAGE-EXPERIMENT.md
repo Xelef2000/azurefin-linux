@@ -48,7 +48,9 @@ Firmware-store verification passed and no systemd units failed.
 - Both DPP and DPP_BACKUP contained a single QCOM/BT.Provision record.
   RWFS bounds, record size and version/length prefix validated. Both copies
   agreed and matched the independently recorded Windows/UEFI factory address.
-- No unrelated provisioning payloads were read or dumped. No firmware writes,
+- Only Bluetooth payload bytes were requested in userspace; underlying reads
+  are block-aligned and can include neighboring bytes in the kernel buffer.
+  No storage dump was saved. No firmware writes,
   erase attempts, Bluetooth changes or device-tree changes were performed.
 - All readers closed; module unloaded successfully, removing the MTD device.
 
