@@ -1,0 +1,486 @@
+From: Felix <felix@niederer.dev>
+Subject: [PATCH] arm64: dts: qcom: adapt Romulus camera to upstream PHY graph
+
+Use the Linux 7.4 sensor-to-PHY-to-CAMSS graph and PHY resource names.
+Place PHY devices on the SoC bus so they can probe independently of CAMSS.
+Retain the 7.2 board wiring, supplies and sensor settings.
+
+--- a/arch/arm64/boot/dts/qcom/hamoa.dtsi
++++ b/arch/arm64/boot/dts/qcom/hamoa.dtsi
+@@ -5763,11 +5763,6 @@
+ 			#size-cells = <2>;
+ 			ranges;
+ 
+-			phys = <&csiphy0 PHY_TYPE_DPHY>, <&csiphy1 PHY_TYPE_DPHY>,
+-			       <&csiphy2 PHY_TYPE_DPHY>, <&csiphy4 PHY_TYPE_DPHY>;
+-			phy-names = "csiphy0", "csiphy1",
+-				    "csiphy2", "csiphy4";
+-
+ 			power-domains = <&camcc CAM_CC_IFE_0_GDSC>,
+ 					<&camcc CAM_CC_IFE_1_GDSC>,
+ 					<&camcc CAM_CC_TITAN_TOP_GDSC>;
+@@ -5787,6 +5782,7 @@
+ 					#size-cells = <0>;
+ 					camss_csiphy0_inep0: endpoint@0 {
+ 						reg = <0>;
++						remote-endpoint = <&csiphy0_out>;
+ 					};
+ 				};
+ 
+@@ -5796,6 +5792,7 @@
+ 					#size-cells = <0>;
+ 					camss_csiphy1_inep0: endpoint@0 {
+ 						reg = <0>;
++						remote-endpoint = <&csiphy1_out>;
+ 					};
+ 				};
+ 
+@@ -5805,6 +5802,7 @@
+ 					#size-cells = <0>;
+ 					camss_csiphy2_inep0: endpoint@0 {
+ 						reg = <0>;
++						remote-endpoint = <&csiphy2_out>;
+ 					};
+ 				};
+ 
+@@ -5814,171 +5812,220 @@
+ 					#size-cells = <0>;
+ 					camss_csiphy4_inep0: endpoint@0 {
+ 						reg = <0>;
+-					};
+-				};
+-			};
+-
+-			csiphy0: phy@ace4000 {
+-				compatible = "qcom,x1e80100-csi2-phy";
+-				reg = <0 0x0ace4000 0 0x2000>;
+-
+-				clocks = <&camcc CAM_CC_CSIPHY0_CLK>,
+-					 <&camcc CAM_CC_CSI0PHYTIMER_CLK>,
+-					 <&camcc CAM_CC_CAMNOC_AXI_RT_CLK>,
+-					 <&camcc CAM_CC_CPAS_AHB_CLK>;
+-				clock-names = "csiphy",
+-					      "csiphy_timer",
+-					      "camnoc_axi",
+-					      "cpas_ahb";
+-
+-				operating-points-v2 = <&csiphy_mxc_opp_table>;
+-
+-				interrupts = <GIC_SPI 477 IRQ_TYPE_EDGE_RISING>;
+-
+-				power-domains = <&camcc CAM_CC_TITAN_TOP_GDSC>,
+-						<&rpmhpd RPMHPD_MXC>,
+-						<&rpmhpd RPMHPD_MMCX>;
+-				power-domain-names = "top",
+-						     "mx",
+-						     "mmcx";
+-
+-				#phy-cells = <1>;
+-
+-				status = "disabled";
+-			};
+-
+-			csiphy1: phy@ace6000 {
+-				compatible = "qcom,x1e80100-csi2-phy";
+-				reg = <0 0x0ace6000 0 0x2000>;
+-
+-				clocks = <&camcc CAM_CC_CSIPHY1_CLK>,
+-					 <&camcc CAM_CC_CSI1PHYTIMER_CLK>,
+-					 <&camcc CAM_CC_CAMNOC_AXI_RT_CLK>,
+-					 <&camcc CAM_CC_CPAS_AHB_CLK>;
+-				clock-names = "csiphy",
+-					      "csiphy_timer",
+-					      "camnoc_axi",
+-					      "cpas_ahb";
+-
+-				operating-points-v2 = <&csiphy_mxc_opp_table>;
+-
+-				interrupts = <GIC_SPI 478 IRQ_TYPE_EDGE_RISING>;
+-
+-				power-domains = <&camcc CAM_CC_TITAN_TOP_GDSC>,
+-						<&rpmhpd RPMHPD_MXC>,
+-						<&rpmhpd RPMHPD_MMCX>;
+-				power-domain-names = "top",
+-						     "mx",
+-						     "mmcx";
+-
+-				#phy-cells = <1>;
+-
+-				status = "disabled";
+-			};
+-
+-			csiphy2: phy@ace8000 {
+-				compatible = "qcom,x1e80100-csi2-phy";
+-				reg = <0 0x0ace8000 0 0x2000>;
+-
+-				clocks = <&camcc CAM_CC_CSIPHY2_CLK>,
+-					 <&camcc CAM_CC_CSI2PHYTIMER_CLK>,
+-					 <&camcc CAM_CC_CAMNOC_AXI_RT_CLK>,
+-					 <&camcc CAM_CC_CPAS_AHB_CLK>;
+-				clock-names = "csiphy",
+-					      "csiphy_timer",
+-					      "camnoc_axi",
+-					      "cpas_ahb";
+-
+-				operating-points-v2 = <&csiphy_mxc_opp_table>;
+-
+-				interrupts = <GIC_SPI 479 IRQ_TYPE_EDGE_RISING>;
+-
+-				power-domains = <&camcc CAM_CC_TITAN_TOP_GDSC>,
+-						<&rpmhpd RPMHPD_MXC>,
+-						<&rpmhpd RPMHPD_MMCX>;
+-				power-domain-names = "top",
+-						     "mx",
+-						     "mmcx";
+-
+-				#phy-cells = <1>;
+-
+-				status = "disabled";
+-			};
+-
+-			csiphy4: phy@acec000 {
+-				compatible = "qcom,x1e80100-csi2-phy";
+-				reg = <0 0x0acec000 0 0x2000>;
+-
+-				clocks = <&camcc CAM_CC_CSIPHY4_CLK>,
+-					 <&camcc CAM_CC_CSI4PHYTIMER_CLK>,
+-					 <&camcc CAM_CC_CAMNOC_AXI_RT_CLK>,
+-					 <&camcc CAM_CC_CPAS_AHB_CLK>;
+-				clock-names = "csiphy",
+-					      "csiphy_timer",
+-					      "camnoc_axi",
+-					      "cpas_ahb";
+-
+-				operating-points-v2 = <&csiphy_mxa_opp_table>;
+-
+-				interrupts = <GIC_SPI 122 IRQ_TYPE_EDGE_RISING>;
+-
+-				power-domains = <&camcc CAM_CC_TITAN_TOP_GDSC>,
+-						<&rpmhpd RPMHPD_MX>,
+-						<&rpmhpd RPMHPD_MMCX>;
+-				power-domain-names = "top",
+-						     "mx",
+-						     "mmcx";
+-
+-				#phy-cells = <1>;
+-
+-				status = "disabled";
+-			};
+-
+-			csiphy_mxc_opp_table: opp-table-mxc {
+-				compatible = "operating-points-v2";
+-
+-				opp-300000000 {
+-					opp-hz = /bits/ 64 <300000000>;
+-					required-opps = <&rpmhpd_opp_low_svs_d1>,
+-							<&rpmhpd_opp_low_svs_d1>;
+-				};
+-
+-				opp-400000000 {
+-					opp-hz = /bits/ 64 <400000000>;
+-					required-opps = <&rpmhpd_opp_low_svs>,
+-							<&rpmhpd_opp_low_svs>;
+-				};
+-
+-				opp-480000000 {
+-					opp-hz = /bits/ 64 <480000000>;
+-					required-opps = <&rpmhpd_opp_low_svs>,
+-							<&rpmhpd_opp_low_svs>;
+-				};
+-			};
+-
+-			csiphy_mxa_opp_table: opp-table-mxa {
+-				compatible = "operating-points-v2";
+-
+-				opp-300000000 {
+-					opp-hz = /bits/ 64 <300000000>;
+-					required-opps = <&rpmhpd_opp_low_svs_d1>,
+-							<&rpmhpd_opp_low_svs_d1>;
+-				};
+-
+-				opp-400000000 {
+-					opp-hz = /bits/ 64 <400000000>;
+-					required-opps = <&rpmhpd_opp_low_svs>,
+-							<&rpmhpd_opp_low_svs>;
+-				};
+-
+-				opp-480000000 {
+-					opp-hz = /bits/ 64 <480000000>;
+-					required-opps = <&rpmhpd_opp_low_svs>,
+-							<&rpmhpd_opp_low_svs>;
+-				};
+-			};
+-		};
+-
++						remote-endpoint = <&csiphy4_out>;
++					};
++				};
++			};
++
++		};
++
++		csiphy0: phy@ace4000 {
++			compatible = "qcom,x1e80100-csi2-phy";
++			reg = <0 0x0ace4000 0 0x2000>;
++
++			clocks = <&camcc CAM_CC_CSIPHY0_CLK>,
++				 <&camcc CAM_CC_CSI0PHYTIMER_CLK>,
++				 <&camcc CAM_CC_CORE_AHB_CLK>;
++			clock-names = "core", "timer", "ahb";
++
++			operating-points-v2 = <&csiphy_mxc_opp_table>;
++
++			interrupts = <GIC_SPI 477 IRQ_TYPE_EDGE_RISING>;
++
++			power-domains = <&camcc CAM_CC_TITAN_TOP_GDSC>,
++					<&rpmhpd RPMHPD_MXC>,
++					<&rpmhpd RPMHPD_MMCX>;
++			power-domain-names = "top",
++					     "mx",
++					     "mmcx";
++
++			status = "disabled";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++					csiphy0_in: endpoint { };
++				};
++
++				port@1 {
++					reg = <1>;
++					csiphy0_out: endpoint {
++						remote-endpoint = <&camss_csiphy0_inep0>;
++					};
++				};
++			};
++
++		};
++
++		csiphy1: phy@ace6000 {
++			compatible = "qcom,x1e80100-csi2-phy";
++			reg = <0 0x0ace6000 0 0x2000>;
++
++			clocks = <&camcc CAM_CC_CSIPHY1_CLK>,
++				 <&camcc CAM_CC_CSI1PHYTIMER_CLK>,
++				 <&camcc CAM_CC_CORE_AHB_CLK>;
++			clock-names = "core", "timer", "ahb";
++
++			operating-points-v2 = <&csiphy_mxc_opp_table>;
++
++			interrupts = <GIC_SPI 478 IRQ_TYPE_EDGE_RISING>;
++
++			power-domains = <&camcc CAM_CC_TITAN_TOP_GDSC>,
++					<&rpmhpd RPMHPD_MXC>,
++					<&rpmhpd RPMHPD_MMCX>;
++			power-domain-names = "top",
++					     "mx",
++					     "mmcx";
++
++			status = "disabled";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++					csiphy1_in: endpoint { };
++				};
++
++				port@1 {
++					reg = <1>;
++					csiphy1_out: endpoint {
++						remote-endpoint = <&camss_csiphy1_inep0>;
++					};
++				};
++			};
++
++		};
++
++		csiphy2: phy@ace8000 {
++			compatible = "qcom,x1e80100-csi2-phy";
++			reg = <0 0x0ace8000 0 0x2000>;
++
++			clocks = <&camcc CAM_CC_CSIPHY2_CLK>,
++				 <&camcc CAM_CC_CSI2PHYTIMER_CLK>,
++				 <&camcc CAM_CC_CORE_AHB_CLK>;
++			clock-names = "core", "timer", "ahb";
++
++			operating-points-v2 = <&csiphy_mxc_opp_table>;
++
++			interrupts = <GIC_SPI 479 IRQ_TYPE_EDGE_RISING>;
++
++			power-domains = <&camcc CAM_CC_TITAN_TOP_GDSC>,
++					<&rpmhpd RPMHPD_MXC>,
++					<&rpmhpd RPMHPD_MMCX>;
++			power-domain-names = "top",
++					     "mx",
++					     "mmcx";
++
++			status = "disabled";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++					csiphy2_in: endpoint { };
++				};
++
++				port@1 {
++					reg = <1>;
++					csiphy2_out: endpoint {
++						remote-endpoint = <&camss_csiphy2_inep0>;
++					};
++				};
++			};
++
++		};
++
++		csiphy4: phy@acec000 {
++			compatible = "qcom,x1e80100-csi2-phy";
++			reg = <0 0x0acec000 0 0x2000>;
++
++			clocks = <&camcc CAM_CC_CSIPHY4_CLK>,
++				 <&camcc CAM_CC_CSI4PHYTIMER_CLK>,
++				 <&camcc CAM_CC_CORE_AHB_CLK>;
++			clock-names = "core", "timer", "ahb";
++
++			operating-points-v2 = <&csiphy_mxa_opp_table>;
++
++			interrupts = <GIC_SPI 122 IRQ_TYPE_EDGE_RISING>;
++
++			power-domains = <&camcc CAM_CC_TITAN_TOP_GDSC>,
++					<&rpmhpd RPMHPD_MX>,
++					<&rpmhpd RPMHPD_MMCX>;
++			power-domain-names = "top",
++					     "mx",
++					     "mmcx";
++
++			status = "disabled";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++					csiphy4_in: endpoint { };
++				};
++
++				port@1 {
++					reg = <1>;
++					csiphy4_out: endpoint {
++						remote-endpoint = <&camss_csiphy4_inep0>;
++					};
++				};
++			};
++
++		};
++
++		csiphy_mxc_opp_table: opp-table-mxc {
++			compatible = "operating-points-v2";
++
++			opp-300000000 {
++				opp-hz = /bits/ 64 <300000000>;
++				required-opps = <&rpmhpd_opp_low_svs_d1>,
++						<&rpmhpd_opp_low_svs_d1>;
++			};
++
++			opp-400000000 {
++				opp-hz = /bits/ 64 <400000000>;
++				required-opps = <&rpmhpd_opp_low_svs>,
++						<&rpmhpd_opp_low_svs>;
++			};
++
++			opp-480000000 {
++				opp-hz = /bits/ 64 <480000000>;
++				required-opps = <&rpmhpd_opp_low_svs>,
++						<&rpmhpd_opp_low_svs>;
++			};
++		};
++
++		csiphy_mxa_opp_table: opp-table-mxa {
++			compatible = "operating-points-v2";
++
++			opp-300000000 {
++				opp-hz = /bits/ 64 <300000000>;
++				required-opps = <&rpmhpd_opp_low_svs_d1>,
++						<&rpmhpd_opp_low_svs_d1>;
++			};
++
++			opp-400000000 {
++				opp-hz = /bits/ 64 <400000000>;
++				required-opps = <&rpmhpd_opp_low_svs>,
++						<&rpmhpd_opp_low_svs>;
++			};
++
++			opp-480000000 {
++				opp-hz = /bits/ 64 <480000000>;
++				required-opps = <&rpmhpd_opp_low_svs>,
++						<&rpmhpd_opp_low_svs>;
++			};
++		};
+ 		camcc: clock-controller@ade0000 {
+ 			compatible = "qcom,x1e80100-camcc";
+ 			reg = <0x0 0x0ade0000 0x0 0x20000>;
+--- a/arch/arm64/boot/dts/qcom/x1e80100-microsoft-romulus.dtsi
++++ b/arch/arm64/boot/dts/qcom/x1e80100-microsoft-romulus.dtsi
+@@ -921,22 +921,19 @@
+ 
+ &camss {
+ 	status = "okay";
+-
+-	ports {
+-		/*
+-		 * port0 => csiphy0
+-		 * port1 => csiphy1
+-		 * port2 => csiphy2
+-		 * port3 => csiphy4
+-		 */
+-		port@3 {
+-			camss_csiphy4_inep0: endpoint@0 {
+-				clock-lanes = <7>;
+-				data-lanes = <0 1>;
+-				remote-endpoint = <&ov02c10_ep>;
+-			};
+-		};
+-	};
++};
++
++&camss_csiphy4_inep0 {
++	data-lanes = <1 2>;
++};
++
++&csiphy4_out {
++	data-lanes = <1 2>;
++};
++
++&csiphy4_in {
++	data-lanes = <1 2>;
++	remote-endpoint = <&ov02c10_ep>;
+ };
+ 
+ &cci1 {
+@@ -966,14 +963,14 @@
+ 			ov02c10_ep: endpoint {
+ 				data-lanes = <1 2>;
+ 				link-frequencies = /bits/ 64 <400000000>;
+-				remote-endpoint = <&camss_csiphy4_inep0>;
++				remote-endpoint = <&csiphy4_in>;
+ 			};
+ 		};
+ 	};
+ };
+ 
+ &csiphy4 {
+-	vdda-0p8-supply = <&vreg_l2c>;
++	vdda-0p9-supply = <&vreg_l2c>;
+ 	vdda-1p2-supply = <&vreg_l1c>;
+ 
+ 	status = "okay";

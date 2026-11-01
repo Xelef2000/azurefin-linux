@@ -4,6 +4,9 @@ A custom Linux kernel RPM for **Fedora 44 aarch64 on the Surface Laptop 7
 13-inch (Romulus13)**. It supplies the kernel used by
 [Azurefin](https://github.com/Xelef2000/azurefin).
 
+This branch ports the working Linux 7.2 kernel onto upstream **7.4-rc1**.
+See [rebase notes](REBASE-7.4-rc1.md) for provenance and validation status.
+
 ## For users
 
 Install the complete Azurefin system using its
@@ -35,7 +38,7 @@ bash scripts/make-srpm.sh
 
 The script downloads and verifies the pinned Linux source and writes a source
 RPM under `work/SRPMS/`. To use an existing source archive, set
-`KERNEL_SOURCE=/path/to/linux-7.2.tar.gz`; it is still checksum-verified.
+`KERNEL_SOURCE=/path/to/linux-7.4-rc1.tar.gz`; it is still checksum-verified.
 
 Build the SRPM using Fedora 44 aarch64 in COPR or mock. Native ARM64 execution
 is not needed merely to generate the source RPM. See

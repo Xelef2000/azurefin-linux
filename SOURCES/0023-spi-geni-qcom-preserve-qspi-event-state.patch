@@ -8,19 +8,17 @@ This tests whether per-message status clearing races the previous command.
 
 Signed-off-by: Felix <felix@niederer.dev>
 
-diff --git a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
-index 5c1b251..392d8b2 100644
 --- a/drivers/spi/spi-geni-qcom.c
 +++ b/drivers/spi/spi-geni-qcom.c
-@@ -141,6 +141,7 @@ struct spi_geni_master {
+@@ -146,6 +146,7 @@
+ 	struct geni_se se;
  	struct device *dev;
- 	const struct spi_geni_data *data;
  	struct spi_geni_qspi_params qspi;
 +	bool qspi_gpi_configured;
  	u32 tx_fifo_depth;
  	u32 fifo_width_bits;
  	u32 tx_wm;
-@@ -349,6 +350,7 @@ static void spi_geni_handle_err(struct spi_controller *spi, struct spi_message *
+@@ -365,6 +366,7 @@
  		break;
  	case GENI_GPI_DMA:
  		handle_gpi_timeout(spi);
@@ -28,7 +26,7 @@ index 5c1b251..392d8b2 100644
  		break;
  	default:
  		dev_err(mas->dev, "Abort on Mode:%d not supported", mas->cur_xfer_mode);
-@@ -718,10 +720,14 @@ static int spi_geni_prepare_message(struct spi_controller *spi,
+@@ -733,10 +735,14 @@
  		/*
  		 * In QSPI mode, runtime_resume's call to geni_se_resources_on()
  		 * clobbers the GPI-specific IRQ/DMA register layout. Restore
@@ -45,10 +43,12 @@ index 5c1b251..392d8b2 100644
  		return 0;
  	}
  
-@@ -1410,5 +1416,6 @@ static int __maybe_unused spi_geni_runtime_resume(struct device *dev)
- 	if (ret)
- 		return ret;
+@@ -1487,6 +1493,8 @@
+ 			return ret;
+ 	}
  
 +	mas->qspi_gpi_configured = false;
- 	return dev_pm_opp_set_rate(mas->dev, mas->cur_sclk_hz);
- }
++
+ 	if (mas->se.has_opp)
+ 		return dev_pm_opp_set_rate(mas->dev, mas->cur_sclk_hz);
+ 

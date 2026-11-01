@@ -1,0 +1,70 @@
+# Fresh upstream 7.4-rc1 port from working 7.2
+
+Branch: `testing/linux-7.4-rc1-from-7.2`.
+Parent: `4115fee` (`testing/firewalld-inet-fib`), the Azurefin 7.2 RPM
+with camera support and both firewall fixes. No commits or patches were taken
+from the ELLX 7.3 rebase. The original branches remain intact.
+
+Upstream source: https://git.kernel.org/torvalds/t/linux-7.4-rc1.tar.gz
+Tag `v7.4-rc1` resolves to `6628e7d4c6b25c8d18f1345e3a20d21829aae7e4`.
+SHA-512 (enforced by `scripts/make-srpm.sh`):
+
+```
+ba2c8788888a4f2e4b8895f377d924aff463954f636bb491fe4199d1f7c4a8c2dc746fdfe08c3314135afec8b283ab6b41542dcc571dc53c365c45f9842865a7
+```
+
+RPM version is `7.4~rc1`; source directory/version is `7.4-rc1`. Release starts
+at 1. The checked-in configuration seed is unchanged from 7.2.
+
+## Patch disposition
+
+| 7.2 patches | 7.4-rc1 treatment |
+| --- | --- |
+| 0001, 0003–0017, 0019–0022, 0024, 0030–0032 | Retained from the working 7.2 stack. |
+| 0002 | Adapt QSPI match data to upstream `geni_spi_desc` resource callbacks; return errors through the scoped runtime-PM guard. Preserve QSPI protocol, DMA and startup behavior. |
+| 0018 | Omitted: upstream X1E80100 battery properties already include capacity. |
+| 0023 | Preserve QSPI event-state tracking; invalidate after successful resource power-on in the upstream resume callback. |
+| 0025 | Omitted: camera clock-controller additions are upstream. |
+| 0026–0029, 0033 | Omitted: upstream has its own MIPI CSI2 PHY and graph-based CAMSS integration. Legacy PHY detection is now dynamic; the old resource flags and conversion cleanups no longer apply. |
+| New 0034 | Adapt the retained camera DTS to upstream: independent PHY nodes on the SoC bus, sensor → PHY → CAMSS graph, 1-based data lanes, upstream clock and supply names. Preserve board regulators, GPIOs, sensor clock and link frequency. |
+
+Omitted patch files remain in SOURCES as historical references; the RPM spec
+is the authoritative applied series. Existing context tolerance of two lines
+is retained for the imported patches; no failed hunks are skipped.
+
+## Local validation (2026-11-02)
+
+- Source archive checksum, SRPM generation and RPM `%prep` pass.
+- AArch64 compilation passes for GPI, GENI SPI, SPI-HID, ath12k, PS883x,
+  Qualcomm PCIe, battery manager, CAMSS, Qualcomm PHY drivers, OV02C10,
+  inet FIB and NetBIOS conntrack objects.
+- Both Romulus13 and Romulus15 DTBs compile.
+- The seed config is byte-identical to the 7.2 parent. Local resolved config
+  retains SPI-HID, camera PHY, OV02C10 and both firewall modules.
+- X1E80100 capacity and the four existing speaker gain caps remain present.
+- Source-directory and upstream archive release-content audits pass.
+- Shell syntax and non-patch whitespace checks pass. Unified-diff context
+  in patch files contains intentional leading spaces before tabs.
+
+Compilation used `/usr/bin/clang` 22.1.8, `/usr/bin/gcc` for host tools and
+LLD 19.1.6. The local toolchain lacks the required Rust setup, so local
+`olddefconfig` disables Rust. The seed still enables it and the RPM retains
+its Rust build requirements. These checks do not validate Rust, full kernel
+linking, RPM installation, DT schemas, or hardware behavior.
+
+Logs and artifacts are under this worktree's ignored `work/` directory:
+`srpm.log`, `prep.log`, `compile-all-final.log`, `archive-audit.log`, and
+`SRPMS/kernel-azurefin-7.4~rc1-1.fc44.src.rpm`.
+
+## Next validation
+
+Build the SRPM in Fedora 44 aarch64 with the declared build dependencies,
+then test boot, touchpad/touchscreen, camera capture, Wi-Fi, audio and
+suspend/resume with the known-working 7.2 boot entry available.
+No binary kernel or OS image has been published or installed by this port.
+
+To regenerate the source RPM:
+
+```sh
+bash scripts/make-srpm.sh
+```
