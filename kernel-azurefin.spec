@@ -28,6 +28,7 @@ Patch23:         0023-spi-geni-qcom-preserve-qspi-event-state.patch
 Patch24:         0024-dma-qcom-gpi-order-ring-access.patch
 Patch33:         0033-media-camera-backport-cleanups.patch
 Patch34:         0034-ubuntu-igh-ecat-check-warning-support.patch
+Patch35:         0035-qcom-scm-storage-readonly-experiment.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22
@@ -60,6 +61,7 @@ scripts/config --set-str LOCALVERSION "-azurefin.%{release}"
 scripts/config --disable LOCALVERSION_AUTO --enable FS_VERITY
 scripts/config --module VIDEO_OV02C10 --module PHY_QCOM_MIPI_CSI2
 scripts/config --enable SPI_HID --module SPI_HID_CORE --module SPI_HID_OF
+scripts/config --enable MTD --module MTD_QCOM_SCM_STORAGE
 make ARCH=arm64 LLVM=1 olddefconfig
 
 %build
@@ -91,6 +93,11 @@ grep -qx CONFIG_HOTPLUG_PCI_PCIE=y .config
 grep -qx CONFIG_FS_VERITY=y .config
 grep -qx CONFIG_SPI_HID_CORE=m .config
 grep -qx CONFIG_SPI_HID_OF=m .config
+grep -qx CONFIG_MTD_QCOM_SCM_STORAGE=m .config
+test -s drivers/mtd/devices/qcom_scm_storage.ko
+# This experiment must never acquire mutation capabilities.
+! grep -Eq 'MTD_WRITEABLE|\._(write|erase)[[:space:]]*=' drivers/mtd/devices/qcom_scm_storage.c
+! grep -Eq 'QCOM_SCM_STORAGE_(WRITE|ERASE|INIT|DEINIT)' include/linux/firmware/qcom/qcom_scm.h
 grep -qx CONFIG_VIDEO_OV02C10=m .config
 grep -qx CONFIG_PHY_QCOM_MIPI_CSI2=m .config
 # Firewalld's inet-family IPv6 reverse-path filter requires this module;
