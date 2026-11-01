@@ -83,6 +83,24 @@ with focused compilation logs under the original checkout's
 
 ## Reproduce and finish validation
 
+### Resumed validation (2026-11-01)
+
+- Rechecked ELLX's `7.3.0-rc3` branch: its tip remains the pinned
+  `557ed1f34df3fe9abe544955d672da28898b1311` commit.
+- Merged the current Azurefin primary branch (`2ffb1ef`), retaining the
+  `NFT_FIB_INET` and `NF_CONNTRACK_NETBIOS_NS` firewall modules and RPM checks.
+- Rebuilt the checksum-verified SRPM and passed the source-content audit.
+- Repeated RPM preparation with zero patch fuzz. Local preparation used
+  `--nodeps` because the host lacks parts of the Fedora Rust/build toolchain;
+  this is not a substitute for the full RPM build.
+- Verified the prepared config retains both firewall modules, SPI-HID core/OF,
+  FS_VERITY and an empty EXTRA_FIRMWARE setting.
+- Submitted the full Fedora 44 aarch64 build to the isolated COPR directory
+  `xelef2000/azurefin-kernel:custom:ellx-73-rc3`:
+  <https://copr.fedorainfracloud.org/coprs/build/11240039>.
+  Build completion and hardware validation remain pending. This submission
+  does not update the normal COPR repository or any OS image/device.
+
 On a host with the spec's build dependencies installed:
 
 ```sh
