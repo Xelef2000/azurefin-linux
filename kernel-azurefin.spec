@@ -49,6 +49,12 @@ Patch31:         0031-arm64-dts-qcom-hamoa-camss.patch
 Patch32:         0032-arm64-dts-qcom-romulus-camera.patch
 Patch33:         0033-media-camera-backport-cleanups.patch
 Patch35:         0035-qcom-scm-storage-readonly-experiment.patch
+Patch36:         0036-pdc-version-support.patch
+Patch37:         0037-pdc-descriptor.patch
+Patch38:         0038-pdc-spi-gpio.patch
+Patch39:         0039-pdc-secondary-mode.patch
+Patch40:         0040-pdc-kerneldoc.patch
+Patch41:         0041-x1e-enable-pdc.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22
@@ -109,6 +115,10 @@ grep -qx CONFIG_SECURITY_SELINUX=y .config
 grep -qx CONFIG_EFI_STUB=y .config
 grep -qx CONFIG_HOTPLUG_PCI_PCIE=y .config
 grep -qx CONFIG_FS_VERITY=y .config
+grep -qx CONFIG_QCOM_SCM=y .config
+grep -qx CONFIG_QCOM_PDC=y .config
+grep -Fq '.nwakeirq_map = ARRAY_SIZE(x1e80100_pdc_map),' drivers/pinctrl/qcom/pinctrl-x1e80100.c
+grep -Fq 'qcom_pdc_gic_secondary_chip' drivers/irqchip/qcom-pdc.c
 grep -qx CONFIG_MTD_QCOM_SCM_STORAGE=m .config
 test -s drivers/mtd/devices/qcom_scm_storage.ko
 # This experiment must never acquire mutation capabilities.
