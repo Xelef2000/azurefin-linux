@@ -4,6 +4,12 @@ A custom Linux kernel RPM for **Fedora 44 aarch64 on the Surface Laptop 7
 13-inch (Romulus13)**. It supplies the kernel used by
 [Azurefin](https://github.com/Xelef2000/azurefin).
 
+The current supported baseline is Linux 7.2 with an opt-in, read-only Qualcomm
+SCM storage module for factory Bluetooth address detection. Azurefin's setup
+tool loads it only when needed; it has no storage write or erase capability.
+Manual Bluetooth address entry remains supported. See
+[validation and safety notes](SCM-STORAGE-EXPERIMENT.md).
+
 ## For users
 
 Install the complete Azurefin system using its
@@ -63,3 +69,7 @@ selection. No Microsoft-extracted firmware is bundled in the kernel.
   compatibility fixes are identified in the patch headers.
 
 Patch files and license notices preserve the detailed attribution.
+
+The read-only SCM interface and storage driver are adapted from Junhao Xie's
+[linux-radxa-qcom work](https://github.com/strongtz/linux-radxa-qcom); original
+commit IDs and the safety restrictions are recorded in the validation notes.

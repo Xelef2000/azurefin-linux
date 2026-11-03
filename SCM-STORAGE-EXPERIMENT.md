@@ -4,8 +4,8 @@ This testing branch investigates whether Linux can read factory provisioning
 records through Qualcomm secure firmware on Surface Laptop 7 13-inch. This
 candidate uses the pre-ELLX Linux 7.2 baseline (commit 2ffb1ef), retaining its
 original graphics and SPI-HID patch series. The same module successfully read
-the factory Bluetooth record on the 7.3 candidate; the 7.2 build still needs
-hardware validation. Read-only commands can still expose firmware
+the factory Bluetooth record on both the 7.3 candidate and the tested 7.2
+baseline. Read-only commands can still expose firmware
 bugs or hang a machine; keep a bootable rollback deployment.
 
 ## Provenance
@@ -34,8 +34,18 @@ retains its TrustZone shared-memory allocation and adds endian conversion.
 ## Validation and test sequence
 
 RPM source preparation and read-only source invariant checks pass against
-Linux 7.2 with the original Azurefin patches. Full RPM build and hardware
-validation on this baseline remain required.
+Linux 7.2 with the original Azurefin patches. COPR build 11241899 produced
+7.2-3.0.1.fc44, reused without rebuilding in signed image v0.0.26-alpha.
+On the 13-inch device, detection matched the existing factory address,
+configuration remained unchanged, and the module unloaded afterward.
+Default setup preserved the existing configuration without probing. Bluetooth
+and GDM were active, firmware verification passed, and no services failed.
+Manual entry remains available on kernels without this module.
+
+The primary branch is deliberately restored to this tested Linux 7.2 source:
+the ELLX rebase caused graphics/resume regressions. The newer firmware-audit
+policy is retained; it is metadata, not firmware or a kernel runtime change.
+Keyboard-wake/PDC experiments remain separate and are not included here.
 
 MTD reads are block aligned: adjacent bytes within a storage block may be read
 internally even when userspace requests only metadata or the Bluetooth record.
