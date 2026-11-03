@@ -10,10 +10,10 @@ the other Ubuntu/mainline differences.  This patch is not intended for
 upstreaming without confirming the hardware interaction and narrowing the
 affected systems.
 
-diff --git a/drivers/usb/typec/mux/ps883x.c b/drivers/usb/typec/mux/ps883x.c
 --- a/drivers/usb/typec/mux/ps883x.c
 +++ b/drivers/usb/typec/mux/ps883x.c
-@@ -238,11 +238,9 @@
+@@ -236,12 +236,10 @@ static int ps883x_set(struct ps883x_retimer *retimer, struct typec_retimer_state
+ 	} else {
  		switch (state->mode) {
  		/* SAFE can be transient or point to an actual disconnect */
  		case TYPEC_STATE_SAFE:
@@ -25,13 +25,13 @@ diff --git a/drivers/usb/typec/mux/ps883x.c b/drivers/usb/typec/mux/ps883x.c
  			break;
  		case TYPEC_STATE_USB:
  		case TYPEC_MODE_USB3:
-@@ -439,9 +437,6 @@
- 		/* firmware initialization delay */
- 		msleep(60);
+@@ -452,9 +450,6 @@ static int ps883x_probe(struct i2c_client *client)
+ 		}
  	}
--
+ 
 -	/* Keep the retimer in reset until a Type-C notification comes */
 -	ps883x_reset(retimer);
- 
+-
  	sw_desc.drvdata = retimer;
  	sw_desc.fwnode = dev_fwnode(dev);
+ 	sw_desc.set = ps883x_sw_set;
