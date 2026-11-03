@@ -70,3 +70,29 @@ PDC secondary mode or prove patch 0042 fixes this particular device.
 
 No custom diagnostic instrumentation, persistent wake enablement, automatic
 reboot, or normal update-channel promotion is included in this correction.
+
+## Diagnostic candidate 3.0.4 (not for promotion)
+
+3.0.3 built and booted successfully, but the first user-reported keyboard-wake
+test still required the power button. SAM IRQ count stayed at zero. No reliable
+keyboard-wake fix has been demonstrated.
+
+Patch 0043 adds temporary, rate-limited printk observations only on Romulus13:
+TLMM GPIO91 level/config/status before and after IRQ enable, before disable,
+and at EOI; parent chip/routing identity; PDC157 configuration and selected mode
+on enable/disable/ack/EOI; and the return value of the existing PDC mode request.
+It introduces no new register writes or SCM calls and does not change wake
+policy, input payload handling, interrupt types or sleep depth. Register reads
+are the same non-clearing configuration/status accesses used by these drivers.
+Sampling is not atomic and log timing may perturb a race; no IRQ message does
+not prove the physical line was never asserted. Rate limiting can suppress logs.
+
+Do not promote this printk instrumentation. Compare GPIO state before resume
+disarms SAM (and before its display-on notification clears pending events) with
+the PDC observations. Suspend/reboot still requires user readiness. Keep the
+read-only SCM module and firmware-store checks unchanged.
+
+Validation: complete RPM source preparation, content audit, read-only SCM
+invariants and diff checks pass. Both affected ARM64 objects compile locally
+with the system Clang and GCC host compiler. Full COPR build and hardware
+observation remain required; local object compilation is not a boot test.

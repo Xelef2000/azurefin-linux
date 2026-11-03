@@ -56,6 +56,7 @@ Patch39:         0039-pdc-secondary-mode.patch
 Patch40:         0040-pdc-kerneldoc.patch
 Patch41:         0041-x1e-enable-pdc.patch
 Patch42:         0042-pinctrl-qcom-pdc-ack.patch
+Patch43:         0043-romulus-wake-diagnostics.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22
