@@ -78,6 +78,17 @@ Complete source preparation and read-only source invariants pass with patch
 release and currently running Surface remain unchanged. Full Fedora ARM64
 build and signed candidate boot testing are the next gates.
 
+Full isolated COPR build submitted from commit 429c605:
+https://copr.fedorainfracloud.org/coprs/build/11251520
+
+The subsequent baseline reconciliation also imports five packaging safety
+assertions for the SCM module from the released branch. Kernel source patches,
+configuration and compiler commands remain unchanged; the submitted SRPM does
+not yet contain those extra `%check` assertions. Confirm their results against
+the build output before reusing the binary; do not claim identical spec files.
+Both SCM-related ARM64 objects compiled locally before submission. The kernel
+has not been installed on the Surface or promoted to the update channel.
+
 To regenerate the source RPM:
 
 ```sh
