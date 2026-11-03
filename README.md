@@ -9,6 +9,8 @@ See [rebase notes](REBASE-7.4-rc1.md) for provenance and validation status.
 It also retains the opt-in, read-only SCM storage module for factory Bluetooth
 address detection. That module was hardware-tested on 7.2, not yet on 7.4.
 No write/erase capability or automatic boot-time storage probe is included.
+Manual Bluetooth address entry remains supported. See
+[validation and safety notes](SCM-STORAGE-EXPERIMENT.md).
 
 ## For users
 
@@ -69,3 +71,7 @@ selection. No Microsoft-extracted firmware is bundled in the kernel.
   compatibility fixes are identified in the patch headers.
 
 Patch files and license notices preserve the detailed attribution.
+
+The read-only SCM interface and storage driver are adapted from Junhao Xie's
+[linux-radxa-qcom work](https://github.com/strongtz/linux-radxa-qcom); original
+commit IDs and the safety restrictions are recorded in the validation notes.
