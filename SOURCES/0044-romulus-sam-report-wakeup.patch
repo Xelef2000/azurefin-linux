@@ -1,0 +1,47 @@
+From: Azurefin contributors
+Subject: [PATCH] platform/surface: report opt-in Romulus SAM wake interrupts
+
+Experimental: on Romulus13 a pending EC event can assert the rising-edge
+wake line before suspend_device_irqs(). The existing threaded handler then
+consumes the interrupt without registering a PM wake event. Subsequent keys
+may not generate another edge until display-on releases the pending events.
+
+Report that interrupt to PM when SAM wake was explicitly enabled. Abort
+suspend in progress instead of entering sleep with a consumed event.
+Keep default wake policy and edge triggering unchanged. Do not issue raw EC
+commands or attempt to dispatch events to already suspended children.
+
+This is not event filtering: battery events can also abort sleep. Test sleep
+residency and power before promotion. It also does not detect a high line
+when no interrupt is delivered, or establish why the EC event was pending.
+
+--- a/drivers/platform/surface/aggregator/controller.c
++++ b/drivers/platform/surface/aggregator/controller.c
+@@ -16,6 +16,8 @@
+ #include <linux/list.h>
+ #include <linux/lockdep.h>
+ #include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/pm_wakeup.h>
+ #include <linux/rculist.h>
+ #include <linux/rbtree.h>
+ #include <linux/rwsem.h>
+@@ -2674,6 +2676,18 @@
+ static irqreturn_t ssam_irq_handle(int irq, void *dev_id)
+ {
+ 	struct ssam_controller *ctrl = dev_id;
++	struct device *dev = ssam_controller_device(ctrl);
++
++	/*
++	 * An edge handled before IRQ suspension must not be lost to PM.
++	 * Display-on during the normal resume/abort path releases EC events.
++	 * Keep this experimental policy opt-in and limited to Romulus13.
++	 */
++	if (of_machine_is_compatible("microsoft,romulus13") &&
++	    device_may_wakeup(dev)) {
++		pm_wakeup_hard_event(dev);
++		dev_info_ratelimited(dev, "Romulus SAM wake event reported to PM\n");
++	}
+ 
+ 	ssam_dbg(ctrl, "pm: wake irq triggered\n");
+ 

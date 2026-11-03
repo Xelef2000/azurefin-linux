@@ -1,0 +1,117 @@
+Subject: [PATCH] diagnostics: observe Romulus13 SAM wake routing
+
+Temporary read-only diagnostics scoped to Romulus13 GPIO91 / PDC157.
+No input payloads, new SCM calls, register writes or wake policy changes.
+Remove before promotion. Ratelimiting can suppress repeated IRQ messages.
+
+--- a/drivers/pinctrl/qcom/pinctrl-msm.c
++++ b/drivers/pinctrl/qcom/pinctrl-msm.c
+@@ -914,1 +914,24 @@
+-static void msm_gpio_irq_enable(struct irq_data *d)
++static void romulus_wake_diag(struct irq_data *d, const char *phase)
++{
++	struct gpio_chip *gc;
++	struct msm_pinctrl *pctrl;
++	const struct msm_pingroup *g;
++
++	if (d->hwirq != 91 || !of_machine_is_compatible("microsoft,romulus13"))
++		return;
++
++	gc = irq_data_get_irq_chip_data(d);
++	pctrl = gpiochip_get_data(gc);
++	g = &pctrl->soc->groups[d->hwirq];
++	dev_info_ratelimited(pctrl->dev,
++		"romulus-wake %s irq=%u gpio=%lu level=%u cfg=%#x status=%#x delegated=%d parent=%s/%lu\n",
++		phase, d->irq, d->hwirq,
++		!!(msm_readl_io(pctrl, g) & BIT(g->in_bit)),
++		msm_readl_intr_cfg(pctrl, g), msm_readl_intr_status(pctrl, g),
++		!!test_bit(d->hwirq, pctrl->skip_wake_irqs),
++		d->parent_data && d->parent_data->chip ?
++			d->parent_data->chip->name : "none",
++		d->parent_data ? d->parent_data->hwirq : 0UL);
++}
++
++static void msm_gpio_irq_enable(struct irq_data *d)
+@@ -919,1 +919,2 @@
+-	gpiochip_enable_irq(gc, d->hwirq);
++	romulus_wake_diag(d, "enable-before");
++	gpiochip_enable_irq(gc, d->hwirq);
+@@ -925,4 +925,5 @@
+-		msm_gpio_irq_unmask(d);
+-}
+-
+-static void msm_gpio_irq_disable(struct irq_data *d)
++		msm_gpio_irq_unmask(d);
++	romulus_wake_diag(d, "enable-after");
++}
++
++static void msm_gpio_irq_disable(struct irq_data *d)
+@@ -933,2 +933,3 @@
+-	if (d->parent_data)
+-		irq_chip_disable_parent(d);
++	romulus_wake_diag(d, "disable-before");
++	if (d->parent_data)
++		irq_chip_disable_parent(d);
+@@ -1023,3 +1023,4 @@
+-static void msm_gpio_irq_eoi(struct irq_data *d)
+-{
+-	if (d->parent_data)
++static void msm_gpio_irq_eoi(struct irq_data *d)
++{
++	romulus_wake_diag(d, "eoi-before");
++	if (d->parent_data)
+--- a/drivers/irqchip/qcom-pdc.c
++++ b/drivers/irqchip/qcom-pdc.c
+@@ -287,2 +287,13 @@
+-static void qcom_pdc_gic_secondary_disable(struct irq_data *d)
+-{
++static void romulus_pdc_diag(struct irq_data *d, const char *phase)
++{
++	if (d->hwirq != 157 || !of_machine_is_compatible("microsoft,romulus13"))
++		return;
++
++	pr_info_ratelimited("romulus-wake PDC %s pin=%lu mode=%u version=%#x cfg=%#x\n",
++			    phase, d->hwirq, (unsigned int)pdc->mode, pdc->version,
++			    pdc_reg_read(pdc->regs->irq_cfg_reg, d->hwirq));
++}
++
++static void qcom_pdc_gic_secondary_disable(struct irq_data *d)
++{
++	romulus_pdc_diag(d, "secondary-disable-before");
+@@ -294,2 +294,3 @@
+-static void qcom_pdc_gic_disable(struct irq_data *d)
+-{
++static void qcom_pdc_gic_disable(struct irq_data *d)
++{
++	romulus_pdc_diag(d, "disable-before");
+@@ -300,2 +300,3 @@
+-static void qcom_pdc_gic_enable(struct irq_data *d)
+-{
++static void qcom_pdc_gic_enable(struct irq_data *d)
++{
++	romulus_pdc_diag(d, "enable-before");
+@@ -306,2 +306,3 @@
+-static void qcom_pdc_gic_secondary_enable(struct irq_data *d)
+-{
++static void qcom_pdc_gic_secondary_enable(struct irq_data *d)
++{
++	romulus_pdc_diag(d, "secondary-enable-before");
+@@ -313,2 +313,3 @@
+-static void qcom_pdc_secondary_ack(struct irq_data *d)
+-{
++static void qcom_pdc_secondary_ack(struct irq_data *d)
++{
++	romulus_pdc_diag(d, "ack-before");
+@@ -319,2 +319,3 @@
+-static void qcom_pdc_gic_secondary_eoi(struct irq_data *d)
+-{
++static void qcom_pdc_gic_secondary_eoi(struct irq_data *d)
++{
++	romulus_pdc_diag(d, "eoi-before");
+@@ -727,2 +727,4 @@
+-		ret = qcom_scm_io_writel(PDC_GPIO_INT_CTL_ENABLE, PDC_PASS_THROUGH_MODE);
+-		if (ret) {
++		ret = qcom_scm_io_writel(PDC_GPIO_INT_CTL_ENABLE, PDC_PASS_THROUGH_MODE);
++		if (of_machine_is_compatible("microsoft,romulus13"))
++			dev_info(dev, "romulus-wake PDC pass-through request ret=%d\n", ret);
++		if (ret) {
