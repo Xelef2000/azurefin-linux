@@ -55,6 +55,7 @@ Patch38:         0038-pdc-spi-gpio.patch
 Patch39:         0039-pdc-secondary-mode.patch
 Patch40:         0040-pdc-kerneldoc.patch
 Patch41:         0041-x1e-enable-pdc.patch
+Patch42:         0042-pinctrl-qcom-pdc-ack.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22
@@ -117,6 +118,7 @@ grep -qx CONFIG_HOTPLUG_PCI_PCIE=y .config
 grep -qx CONFIG_FS_VERITY=y .config
 grep -qx CONFIG_QCOM_SCM=y .config
 grep -qx CONFIG_QCOM_PDC=y .config
+grep -Fq 'irq_chip_ack_parent(d);' drivers/pinctrl/qcom/pinctrl-msm.c
 grep -Fq '.nwakeirq_map = ARRAY_SIZE(x1e80100_pdc_map),' drivers/pinctrl/qcom/pinctrl-x1e80100.c
 grep -Fq 'qcom_pdc_gic_secondary_chip' drivers/irqchip/qcom-pdc.c
 grep -qx CONFIG_MTD_QCOM_SCM_STORAGE=m .config
