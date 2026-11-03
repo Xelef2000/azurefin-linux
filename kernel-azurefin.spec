@@ -57,6 +57,7 @@ Patch40:         0040-pdc-kerneldoc.patch
 Patch41:         0041-x1e-enable-pdc.patch
 Patch42:         0042-pinctrl-qcom-pdc-ack.patch
 Patch43:         0043-romulus-wake-diagnostics.patch
+Patch44:         0044-romulus-sam-report-wakeup.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22

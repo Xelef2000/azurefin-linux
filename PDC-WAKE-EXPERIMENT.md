@@ -96,3 +96,38 @@ Validation: complete RPM source preparation, content audit, read-only SCM
 invariants and diff checks pass. Both affected ARM64 objects compile locally
 with the system Clang and GCC host compiler. Full COPR build and hardware
 observation remain required; local object compilation is not a boot test.
+
+## Pending-event experiment 3.0.5 (not for promotion)
+
+3.0.4 built and booted. Two user-confirmed Space wakes started with GPIO91
+low when armed. The third test needed the power button: GPIO91 was already
+high at arm, and an IRQ was handled before entering sleep. This is consistent
+with consuming an early edge without notifying PM, not proof of the original
+EC event or of the GPIO level throughout sleep.
+
+Patch 0044 reports a hard PM wake event from the existing threaded SAM IRQ
+handler, only on Romulus13 with device wake explicitly enabled. This requests
+suspend abort for an interrupt handled before normal wake-IRQ suspension.
+The normal PM unwind/display-on path releases queued EC events. No protocol
+commands, GPIO polarity changes, persistent wake enablement, storage writes,
+or changes to other Surface models are added. Keep diagnostic patch 0043 for
+comparison during this experiment; neither patch is ready for promotion.
+
+Limitations: this does not filter battery versus keyboard events, nor detect
+an asserted GPIO if no IRQ is delivered. It could cause unwanted wakes or
+suspend aborts. Validate repeated keyboard wakes, actual sleep residency,
+spontaneous wakes and power use. If suspend aborts continuously, disable SAM
+wake and retain lid/power wake while investigating event filtering.
+
+Source basis: the in-tree SAM controller documents queued display-off events,
+the rising-edge workaround and display-on clearing. The PM wakeup API documents
+hard wake events as aborting suspend in progress. The linux-surface protocol
+reference also identifies GPIO callback command 0x17, but this experiment does
+not issue it or dispatch queued events to suspended child drivers.
+
+Validation: full RPM source preparation applies the series through patch 0044
+(with the existing intentional patch-number gap), source-content audit and
+read-only SCM invariants pass, and the modified SAM controller ARM64 object
+compiles with system Clang/GCC host tools. Full COPR build and hardware tests
+remain outstanding. The initial hand-written hunk length was corrected before
+the final SRPM and successful preparation/compile; no failed SRPM was submitted.
