@@ -6,6 +6,9 @@ A custom Linux kernel RPM for **Fedora 44 aarch64 on the Surface Laptop 7
 
 This branch ports the working Linux 7.2 kernel onto upstream **7.4-rc1**.
 See [rebase notes](REBASE-7.4-rc1.md) for provenance and validation status.
+It also retains the opt-in, read-only SCM storage module for factory Bluetooth
+address detection. That module was hardware-tested on 7.2, not yet on 7.4.
+No write/erase capability or automatic boot-time storage probe is included.
 
 ## For users
 

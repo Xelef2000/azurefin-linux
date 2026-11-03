@@ -44,6 +44,7 @@ Patch31:         0031-arm64-dts-qcom-hamoa-camss.patch
 Patch32:         0032-arm64-dts-qcom-romulus-camera.patch
 
 Patch34:        0034-arm64-dts-qcom-romulus-upstream-camera-graph.patch
+Patch35:        0035-qcom-scm-storage-readonly-experiment.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22
@@ -75,6 +76,7 @@ cp %{SOURCE1} .config
 scripts/config --set-str LOCALVERSION "-azurefin.%{release}"
 scripts/config --disable LOCALVERSION_AUTO --enable FS_VERITY
 scripts/config --module VIDEO_OV02C10 --module PHY_QCOM_MIPI_CSI2
+scripts/config --enable MTD --module MTD_QCOM_SCM_STORAGE
 make ARCH=arm64 LLVM=1 olddefconfig
 
 %build

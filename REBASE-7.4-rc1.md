@@ -63,6 +63,21 @@ then test boot, touchpad/touchscreen, camera capture, Wi-Fi, audio and
 suspend/resume with the known-working 7.2 boot entry available.
 No binary kernel or OS image has been published or installed by this port.
 
+## Continuation after Bluetooth rollout (2026-11-03)
+
+Added the identical opt-in read-only SCM storage patch and source invariant
+checker from the hardware-tested Linux 7.2 Bluetooth baseline. The module
+remains disabled until explicitly requested on Romulus13; no write/erase
+operations are included. The dual-MSI audit policy is retained as metadata.
+None of the separate 7.2 keyboard-wake diagnostic or PM-reporting patches are
+imported. Upstream 7.4 interrupt-controller behavior still needs hardware tests.
+
+Candidate RPM release: `7.4~rc1-1.0.1.fc44`, isolated from the normal channel.
+Complete source preparation and read-only source invariants pass with patch
+0035. This does not establish hardware compatibility on 7.4. The normal 7.2
+release and currently running Surface remain unchanged. Full Fedora ARM64
+build and signed candidate boot testing are the next gates.
+
 To regenerate the source RPM:
 
 ```sh
