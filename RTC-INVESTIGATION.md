@@ -98,7 +98,32 @@ as RTC time: an offset reset points to firmware/storage persistence, while
 a stable offset with missing elapsed time points to the raw counter.
 Do not assume SAM owns the clock merely from behavior on other Surface models.
 
-## References
+## Reboot follow-up
+
+The next boot, `073104f1-3147-4440-bf82-971318fb8a9a`, reproduced the error.
+Before any new clock correction, RTCInfo read back as
+`070000007ad4f05788ff010003000000`: GPS offset `0x57f0d47a`
+(1475400826), **6,822 seconds below** the saved corrected offset. Attributes
+and the other payload bytes were unchanged. The boot RTC set system time to
+2026-11-04T19:13:20 UTC. A read-only public NTP probe subsequently measured
+the system 6,820.924553 seconds slow. Chronyd again had no usable source.
+
+This confirms rollback of the UEFI correction between the two captures;
+loss of elapsed counter time alone does not explain the changed offset.
+It does not yet distinguish firmware restoring another clock's value from
+a variable write that was acknowledged but not durably stored. The previous
+boot also contains a deep suspend from 18:28:17 to 22:04:51 CET between the
+captures, so the exact point of rollback (resume, shutdown, or boot) is not
+isolated. Chrony reselected the public source after resume without another
+large step reported. No new correction or persistent configuration change
+was made during this follow-up.
+
+The original claim that a successful RTC write proved persistence was too
+strong: success and readback prove only the current runtime variable value.
+The NTP patch remains a mitigation, not a fix for this confirmed rollback.
+Raw before/after collector output is retained locally under `work/rtc/`.
+
+## Sources
 
 - [Upstream PM8xxx RTC driver](https://github.com/torvalds/linux/blob/master/drivers/rtc/rtc-pm8xxx.c)
 - [Chrony configuration](https://chrony-project.org/doc/4.7/chrony.conf.html)
