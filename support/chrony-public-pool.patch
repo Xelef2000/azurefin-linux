@@ -1,0 +1,8 @@
+--- a/etc/chrony.conf
++++ b/etc/chrony.conf
+@@ -2 +2,4 @@
+-server pi.hole iburst
++server pi.hole iburst
++
++# Keep independent time sources when the installation's NTP server is unavailable.
++pool 2.fedora.pool.ntp.org iburst
