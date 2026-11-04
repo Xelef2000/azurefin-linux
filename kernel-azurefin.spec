@@ -10,7 +10,7 @@
 Name:           kernel-azurefin
 %global source_version 7.4-rc1
 Version:        7.4~rc1
-Release:        %{?azurefin_release}%{!?azurefin_release:1}%{?dist}
+Release:        %{?azurefin_release}%{!?azurefin_release:2.0.1}%{?dist}
 Summary:        Surface Laptop 7 13-inch kernel for Azurefin
 License:        GPL-2.0-only
 URL:            https://github.com/Xelef2000/azurefin-linux
@@ -45,6 +45,7 @@ Patch32:         0032-arm64-dts-qcom-romulus-camera.patch
 
 Patch34:        0034-arm64-dts-qcom-romulus-upstream-camera-graph.patch
 Patch35:        0035-qcom-scm-storage-readonly-experiment.patch
+Patch36:        0036-asoc-lpass-wsa-runtime-clock-sleep.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22

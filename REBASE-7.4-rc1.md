@@ -56,12 +56,12 @@ Logs and artifacts are under this worktree's ignored `work/` directory:
 `srpm.log`, `prep.log`, `compile-all-final.log`, `archive-audit.log`, and
 `SRPMS/kernel-azurefin-7.4~rc1-1.fc44.src.rpm`.
 
-## Next validation
+## Initial validation plan (historical)
 
 Build the SRPM in Fedora 44 aarch64 with the declared build dependencies,
 then test boot, touchpad/touchscreen, camera capture, Wi-Fi, audio and
 suspend/resume with the known-working 7.2 boot entry available.
-No binary kernel or OS image has been published or installed by this port.
+At that point no binary kernel or OS image had been published by this port.
 
 ## Continuation after Bluetooth rollout (2026-11-03)
 
@@ -87,10 +87,39 @@ configuration and compiler commands remain unchanged; the submitted SRPM does
 not yet contain those extra `%check` assertions. Confirm their results against
 the build output before reusing the binary; do not claim identical spec files.
 Both SCM-related ARM64 objects compiled locally before submission. The kernel
-has not been installed on the Surface or promoted to the update channel.
+had not yet been installed on the Surface or promoted to the update channel.
 
 To regenerate the source RPM:
 
 ```sh
 bash scripts/make-srpm.sh
 ```
+
+## Speaker resume candidate (2026-11-04)
+
+COPR 11251520 succeeded; its RPM was reused in signed v0.0.28-alpha.
+Boot, input, networking, battery reporting, camera and initial speaker playback
+passed. Deep sleep resumed through the power button, but speakers stayed silent.
+Restarting PipeWire/WirePlumber did not recover them. Both WSA884x devices
+reported UNATTACHED, whereas the WCD9380 devices remained Attached. The WSA
+controller was runtime-active; a read-only debugfs snapshot showed slave-status
+register 0x1090 = 0x01, with no assigned slave slots marked attached.
+
+Patch 0036 imports Ajay Kumar Nandam's standalone WSA patch 4/5:
+https://lkml.rescloud.iu.edu/2609.3/08864.html
+Message-ID: 20260928-xo-sd-runtimepm-v1-final-v1-4-e3ebade3aeb7@oss.qualcomm.com
+The mailing-list HTML was decoded into the original diff (including tabs and
+HTML entities); lore raw retrieval returned HTTP 403. Source attribution is
+retained. No other patches from that series are included.
+
+This replaces PM-clock handling with explicit balanced prepare/enable calls
+and uses runtime callbacks for system sleep. It is a plausible targeted test
+of the changed WSA power path, not proof of the root cause. It does not modify
+gain limits, mixer defaults, SoundWire enumeration or Bluetooth behavior.
+The patch applies with zero fuzz (line offsets only), and the modified driver
+compiles for ARM64. Candidate RPM release is 7.4~rc1-2.0.1.fc44.
+
+Keep the working 7.2 deployment pinned. Before promotion, repeat speaker playback
+before and after multiple deep-sleep cycles, confirm both WSA devices reattach,
+and recheck input, Wi-Fi, camera and power reporting. No automatic volume raises,
+amplifier resets or permanent userspace restart workarounds are introduced.
