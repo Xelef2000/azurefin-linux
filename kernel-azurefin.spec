@@ -10,12 +10,14 @@
 Name:           kernel-azurefin
 %global source_version 7.4-rc1
 Version:        7.4~rc1
-Release:        %{?azurefin_release}%{!?azurefin_release:2.0.1}%{?dist}
+Release:        %{?azurefin_release}%{!?azurefin_release:2.0.2}%{?dist}
 Summary:        Surface Laptop 7 13-inch kernel for Azurefin
 License:        GPL-2.0-only
 URL:            https://github.com/Xelef2000/azurefin-linux
 Source0:        https://git.kernel.org/torvalds/t/linux-%{source_version}.tar.gz
 Source1:        config-microsoft-romulus.aarch64
+# git archive of upstream v0.15.3, commit a7e4a4dea36187ad3550c797d647bcc50faced42.
+Source2:        v4l2loopback-0.15.3.tar.gz
 Patch1:         0001-dma-qcom-gpi-add-qspi.patch
 Patch2:         0002-spi-geni-qcom-add-qspi.patch
 Patch3:         0003-hid-doc-fix-output-report-description.patch
@@ -71,6 +73,8 @@ to the image build. This package does not modify the running bootloader.
 
 %prep
 %autosetup -n linux-%{source_version} -p1
+echo '26b83ab787ead3a9381c555453e3e5f72d212fc581c2dcac85e061b4cddf0f80  %{SOURCE2}' | sha256sum --check
+tar -xf %{SOURCE2}
 cp %{SOURCE1} .config
 # Preserve the hardware baseline; only change release identity and add the
 # filesystem integrity facility used by modern image-based installations.
@@ -85,11 +89,15 @@ unset LDFLAGS CFLAGS CXXFLAGS
 make ARCH=arm64 LLVM=1 %{?_smp_mflags} \
     KBUILD_BUILD_USER=azurefin KBUILD_BUILD_HOST=copr \
     KBUILD_BUILD_VERSION=1 Image modules dtbs
+# Build against this exact kernel and sign during modules_install below.
+make ARCH=arm64 LLVM=1 %{?_smp_mflags} M="$PWD/v4l2loopback-0.15.3" modules
 
 %install
 kver=$(make -s ARCH=arm64 LLVM=1 kernelrelease)
 make ARCH=arm64 LLVM=1 INSTALL_MOD_PATH=%{buildroot}/usr \
     INSTALL_MOD_STRIP=1 modules_install
+make ARCH=arm64 LLVM=1 M="$PWD/v4l2loopback-0.15.3" \
+    INSTALL_MOD_PATH=%{buildroot}/usr INSTALL_MOD_STRIP=1 modules_install
 # bootc's canonical kernel/initramfs location, not mutable /boot.
 install -m0644 arch/arm64/boot/Image %{buildroot}/usr/lib/modules/"$kver"/vmlinuz
 install -m0644 .config %{buildroot}/usr/lib/modules/"$kver"/config
@@ -101,6 +109,12 @@ rm -f %{buildroot}/usr/lib/modules/"$kver"/build \
 depmod -b %{buildroot}/usr "$kver"
 
 %check
+kver=$(make -s ARCH=arm64 LLVM=1 kernelrelease)
+loopback=$(find %{buildroot}/usr/lib/modules/"$kver" -name 'v4l2loopback.ko*' -print -quit)
+test -n "$loopback"
+test -n "$(modinfo -F signer "$loopback")"
+test "$(modinfo -F vermagic "$loopback" | cut -d' ' -f1)" = "$kver"
+grep -qx CONFIG_MODULE_SIG_ALL=y .config
 grep -qx 'CONFIG_EXTRA_FIRMWARE=""' .config
 test ! -d %{buildroot}/usr/lib/firmware
 grep -qx CONFIG_SECURITY_SELINUX=y .config
