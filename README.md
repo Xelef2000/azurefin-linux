@@ -6,6 +6,11 @@ A custom Linux kernel RPM for **Fedora 44 aarch64 on the Surface Laptop 7
 
 This branch ports the working Linux 7.2 kernel onto upstream **7.4-rc1**.
 See [rebase notes](REBASE-7.4-rc1.md) for provenance and validation status.
+The camera candidate release 2.0.2 adds upstream v4l2loopback 0.15.3, built
+against this kernel and signed using its trusted build key. It does not load
+loopback or change the default camera automatically. Integrity lockdown remains
+enabled. Build: https://copr.fedorainfracloud.org/coprs/build/11284730 .
+End-to-end camera relay and idle-power validation remain pending on this kernel.
 Boot, input, networking, camera and initial speaker playback passed on 7.4-rc1,
 but speakers stopped working after deep sleep. This branch is not ready for
 the normal update channel. Release 2.0.1 tests an upstream WSA clock-management
