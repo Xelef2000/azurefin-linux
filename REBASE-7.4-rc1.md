@@ -123,3 +123,31 @@ Keep the working 7.2 deployment pinned. Before promotion, repeat speaker playbac
 before and after multiple deep-sleep cycles, confirm both WSA devices reattach,
 and recheck input, Wi-Fi, camera and power reporting. No automatic volume raises,
 amplifier resets or permanent userspace restart workarounds are introduced.
+
+## Hardware validation and integration (2026-11-07)
+
+The speaker-resume RPM from COPR build 11259874 was reused, not rebuilt:
+`kernel-azurefin-7.4~rc1-2.0.1.fc44.aarch64`, kernel release
+`7.4.0-rc1-azurefin.2.0.1.fc44`. The user subsequently confirmed working speaker
+playback after reboot and after another sleep/resume test. This supersedes the
+initial speaker blocker above, but does not establish the cause of every
+earlier audio failure or constitute long-duration reliability testing.
+
+The same RPM was retained for the signed v0.0.29-alpha, v0.0.30-alpha and
+v0.0.31-alpha images. Reboots, Nix installation and an OS update passed on the
+Surface; Wi-Fi and touch were user-confirmed. Earlier camera and power-button
+resume tests also passed. A read-only check on November 7 confirmed the exact
+installed RPM and all four SoundWire devices reporting `Attached`; no volume,
+amplifier or suspend settings were changed during that check.
+
+Azurefin v0.0.31-alpha now uses this exact signed image on the testing channel.
+Do not submit another COPR build merely to merge this branch: the image pins
+the existing RPM from `xelef2000/azurefin-kernel:custom:linux74-rc1`. Publishing
+a new kernel GitHub release would trigger a differently numbered rebuild and
+would require separate validation.
+
+Deferred: clock drift/UEFI RTC writeback (`testing/linux74-rtc-clock`), reliable
+keyboard wake, suspend power optimization, camera tuning and wider hardware
+coverage. No experimental clock or keyboard-wake branch is merged here.
+The opt-in SCM module remains read-only; its automatic address-discovery
+behavior was validated on 7.2, not re-established by these 7.4 tests.
