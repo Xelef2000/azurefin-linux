@@ -1,17 +1,28 @@
-diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
+Subject: [PATCH] spi: geni-qcom: add QSPI support
+
+Port the working 7.2 QSPI implementation to the upstream resource callbacks
+and scoped runtime PM guard.
+
 --- a/drivers/spi/spi-geni-qcom.c
 +++ b/drivers/spi/spi-geni-qcom.c
-@@ -2,6 +2,7 @@
- // Copyright (c) 2017-2018, The Linux foundation. All rights reserved.
+@@ -7,6 +7,7 @@
+ #include <trace/events/qcom_geni_spi.h>
  
  #include <linux/clk.h>
 +#include <linux/delay.h>
  #include <linux/dmaengine.h>
  #include <linux/dma-mapping.h>
  #include <linux/dma/qcom-gpi-dma.h>
-@@ -75,9 +76,68 @@
- #define GSI_CPHA		BIT(4)
+@@ -84,15 +85,67 @@
  #define GSI_CPOL		BIT(5)
+ 
+ struct geni_spi_desc {
++	bool qspi_mode;
+ 	int (*resources_init)(struct geni_se *se);
+ 	int (*set_rate)(struct geni_se *se, unsigned long clk_freq);
+ 	int (*power_on)(struct geni_se *se);
+ 	int (*power_off)(struct geni_se *se);
+ };
  
 +/* QSPI 1-4-4 support (added on top of the standard SPI controller). */
 +#define QSPI_SE_PROTO		9
@@ -50,13 +61,6 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
 +#define QSPI_DEFAULT_TX_CMD_LEN		4
 +#define QSPI_DEFAULT_MAX_SPEED_HZ	20000000
 +
-+/**
-+ * struct spi_geni_data - per-compatible behavioral flags
-+ * @qspi_mode: controller runs in QSPI 1-4-4 mode with 4 data lanes
-+ */
-+struct spi_geni_data {
-+	bool qspi_mode;
-+};
 +
 +/**
 + * struct spi_geni_qspi_params - per-SE QSPI tunables read from DT
@@ -73,18 +77,18 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
  struct spi_geni_master {
  	struct geni_se se;
  	struct device *dev;
-+	const struct spi_geni_data *data;
 +	struct spi_geni_qspi_params qspi;
  	u32 tx_fifo_depth;
  	u32 fifo_width_bits;
  	u32 tx_wm;
-@@ -104,6 +164,52 @@
- 	int cur_xfer_mode;
+@@ -121,6 +174,52 @@
+ 	struct notifier_block panic_nb;
+ 	struct gpio_desc *ready_gpio;
  };
- 
++
 +static inline bool spi_geni_is_qspi(const struct spi_geni_master *mas)
 +{
-+	return mas->data && mas->data->qspi_mode;
++	return mas->dev_data->qspi_mode;
 +}
 +
 +/* Enable all 4 data lanes on the GENI output mux for QSPI. */
@@ -127,11 +131,10 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
 +	writel(0xf, base + SE_DMA_TX_IRQ_CLR);
 +	writel(0xfff, base + SE_DMA_RX_IRQ_CLR);
 +}
-+
+ 
  static void spi_slv_setup(struct spi_geni_master *mas)
  {
- 	struct geni_se *se = &mas->se;
-@@ -411,7 +517,20 @@
+@@ -445,7 +544,20 @@
  	}
  
  	if (xfer->tx_buf && xfer->rx_buf) {
@@ -153,10 +156,11 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
  	} else if (xfer->tx_buf) {
  		peripheral.cmd = SPI_TX;
  		peripheral.rx_len = 0;
-@@ -445,6 +564,44 @@
- 			peripheral.fragmentation = FRAGMENTATION;
- 	}
- 
+@@ -483,6 +595,44 @@
+ 	 */
+ 	peripheral.fragmentation = list_is_last(&xfer->transfer_list, &spi->cur_msg->transfers) ?
+ 				   xfer->cs_change : !xfer->cs_change;
++
 +	if (spi_geni_is_qspi(mas)) {
 +		bool multi = !list_is_singular(&spi->cur_msg->transfers);
 +
@@ -194,11 +198,10 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
 +			peripheral.dummy_clk_cnt = mas->qspi.dummy_clk_cnt;
 +		}
 +	}
-+
+ 
  	if (peripheral.cmd & SPI_RX) {
  		dmaengine_slave_config(mas->rx, &config);
- 		rx_desc = dmaengine_prep_slave_sg(mas->rx, xfer->rx_sg.sgl, xfer->rx_sg.nents,
-@@ -467,8 +624,18 @@
+@@ -506,8 +656,18 @@
  		return -EIO;
  	}
  
@@ -219,8 +222,8 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
  
  	if (peripheral.cmd & SPI_RX)
  		dmaengine_submit(rx_desc);
-@@ -534,7 +701,13 @@
- 		return ret;
+@@ -570,7 +730,13 @@
+ 		return 0;
  
  	case GENI_GPI_DMA:
 -		/* nothing to do for GPI DMA */
@@ -234,8 +237,8 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
  		return 0;
  	}
  
-@@ -609,6 +782,18 @@
- 			goto out_pm;
+@@ -650,6 +816,18 @@
+ 			return -EINVAL;
  		}
  		spi_slv_setup(mas);
 +	} else if (spi_geni_is_qspi(mas)) {
@@ -247,13 +250,13 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
 +		if (proto != QSPI_SE_PROTO) {
 +			dev_err(mas->dev, "Expected QSPI proto %d, got %d\n",
 +				QSPI_SE_PROTO, proto);
-+			goto out_pm;
++			return -ENXIO;
 +		}
 +		qspi_setup_io_mux(mas);
  	} else if (proto == GENI_SE_INVALID_PROTO) {
  		ret = geni_load_se_firmware(se, GENI_SE_SPI);
  		if (ret) {
-@@ -640,9 +825,28 @@
+@@ -681,9 +859,28 @@
  	else
  		mas->oversampling = 1;
  
@@ -282,10 +285,13 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
  		ret = spi_geni_grab_gpi_chan(mas);
  		if (!ret) { /* success case */
  			mas->cur_xfer_mode = GENI_GPI_DMA;
-@@ -653,6 +857,16 @@
- 			goto out_pm;
- 		}
- 		/*
+@@ -691,6 +888,16 @@
+ 			dev_dbg(mas->dev, "Using GPI DMA mode for SPI\n");
+ 			break;
+ 		} else if (ret == -EPROBE_DEFER) {
++			return ret;
++		}
++		/*
 +		 * For QSPI there is no usable FIFO fallback: FIFO mode cannot
 +		 * drive a 4-lane QSPI bus. Fail the probe instead of silently
 +		 * producing garbage.
@@ -293,21 +299,12 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
 +		if (spi_geni_is_qspi(mas)) {
 +			dev_err(mas->dev, "Failed to grab GPI DMA channels for QSPI: %d\n",
 +				ret);
-+			goto out_pm;
-+		}
-+		/*
- 		 * in case of failure to get gpi dma channel, we can still do the
- 		 * FIFO mode, so fallthrough
- 		 */
-@@ -1052,11 +1266,24 @@
- 	mas = spi_controller_get_devdata(spi);
- 	mas->irq = irq;
- 	mas->dev = dev;
-+	mas->data = device_get_match_data(dev);
- 	mas->se.dev = dev;
- 	mas->se.wrapper = dev_get_drvdata(dev->parent);
- 	mas->se.base = base;
- 	mas->se.clk = clk;
+ 			return ret;
+ 		}
+ 		/*
+@@ -1178,15 +1385,30 @@
+ 	if (!mas->dev_data)
+ 		return -EINVAL;
  
 +	if (spi_geni_is_qspi(mas)) {
 +		mas->qspi.read_opcode = QSPI_DEFAULT_READ_OPCODE;
@@ -321,10 +318,9 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
 +					 &mas->qspi.tx_cmd_len);
 +	}
 +
- 	ret = devm_pm_opp_set_clkname(&pdev->dev, "se");
+ 	ret = mas->dev_data->resources_init(&mas->se);
  	if (ret)
  		return ret;
-@@ -1069,9 +1296,12 @@
  
  	spi->bus_num = -1;
  	spi->mode_bits = SPI_CPOL | SPI_CPHA | SPI_LOOP | SPI_CS_HIGH;
@@ -338,17 +334,25 @@ diff -ruN a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
  	spi->max_dma_len = 0xffff0; /* 24 bits for tx/rx dma length */
  	spi->prepare_message = spi_geni_prepare_message;
  	spi->transfer_one = spi_geni_transfer_one;
-@@ -1197,8 +1427,13 @@
- 	SET_SYSTEM_SLEEP_PM_OPS(spi_geni_suspend, spi_geni_resume)
+@@ -1315,12 +1537,21 @@
+ 	.power_off = geni_se_resources_deactivate,
  };
  
-+static const struct spi_geni_data spi_geni_qspi_data = {
++static const struct geni_spi_desc geni_qspi = {
 +	.qspi_mode = true,
++	.resources_init = geni_se_resources_init,
++	.set_rate = geni_spi_set_clock_and_bw,
++	.power_on = geni_se_resources_activate,
++	.power_off = geni_se_resources_deactivate,
 +};
 +
- static const struct of_device_id spi_geni_dt_match[] = {
- 	{ .compatible = "qcom,geni-spi" },
-+	{ .compatible = "qcom,geni-spi-qspi", .data = &spi_geni_qspi_data },
- 	{}
+ static const struct geni_spi_desc sa8255p_geni_spi = {
+ 	.resources_init = geni_se_domain_attach,
+ 	.set_rate = geni_se_set_perf_opp,
  };
- MODULE_DEVICE_TABLE(of, spi_geni_dt_match);
+ 
+ static const struct of_device_id spi_geni_dt_match[] = {
++	{ .compatible = "qcom,geni-spi-qspi", .data = &geni_qspi },
+ 	{ .compatible = "qcom,geni-spi", .data = &geni_spi },
+ 	{ .compatible = "qcom,sa8255p-geni-spi", .data = &sa8255p_geni_spi },
+ 	{}

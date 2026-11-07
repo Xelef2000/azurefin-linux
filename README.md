@@ -4,9 +4,15 @@ A custom Linux kernel RPM for **Fedora 44 aarch64 on the Surface Laptop 7
 13-inch (Romulus13)**. It supplies the kernel used by
 [Azurefin](https://github.com/Xelef2000/azurefin).
 
-The current supported baseline is Linux 7.2 with an opt-in, read-only Qualcomm
-SCM storage module for factory Bluetooth address detection. Azurefin's setup
-tool loads it only when needed; it has no storage write or erase capability.
+This branch ports the working Linux 7.2 kernel onto upstream **7.4-rc1**.
+See [rebase notes](REBASE-7.4-rc1.md) for provenance and validation status.
+Boot, input, networking, camera and speaker playback have been tested on
+Romulus13. RPM release 2.0.1 includes an upstream WSA clock-management patch;
+the user confirmed speaker playback after subsequent suspend/resume tests.
+This exact RPM is retained in Azurefin v0.0.31-alpha on the testing channel.
+It also retains the opt-in, read-only SCM storage module for factory Bluetooth
+address detection. That module was hardware-tested on 7.2, not yet on 7.4.
+No write/erase capability or automatic boot-time storage probe is included.
 Manual Bluetooth address entry remains supported. See
 [validation and safety notes](SCM-STORAGE-EXPERIMENT.md).
 
@@ -19,6 +25,8 @@ initramfs needed to boot a Surface.
 
 Packages are built in
 [the azurefin-kernel COPR](https://copr.fedorainfracloud.org/coprs/xelef2000/azurefin-kernel/).
+The tested 7.4-rc1 RPM is currently in its `custom:linux74-rc1` build source;
+Azurefin pins that exact package rather than rebuilding it for promotion.
 
 ## Hardware support
 
@@ -30,6 +38,8 @@ of Azurefin. The 15-inch model and Secure Boot are not validated.
 Camera colour/flicker tuning, suspend battery drain and intermittent device
 initialization remain open issues. Speaker gain limits are retained; this is
 not a complete thermal speaker-protection implementation.
+Use the power button to wake from deep sleep. Reliable wake from every keyboard
+key and clock/UEFI RTC persistence remain deferred work, not fixes in this release.
 
 ## Build
 
@@ -41,7 +51,7 @@ bash scripts/make-srpm.sh
 
 The script downloads and verifies the pinned Linux source and writes a source
 RPM under `work/SRPMS/`. To use an existing source archive, set
-`KERNEL_SOURCE=/path/to/linux-7.2.tar.gz`; it is still checksum-verified.
+`KERNEL_SOURCE=/path/to/linux-7.4-rc1.tar.gz`; it is still checksum-verified.
 
 Build the SRPM using Fedora 44 aarch64 in COPR or mock. Native ARM64 execution
 is not needed merely to generate the source RPM. See
