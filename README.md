@@ -6,10 +6,16 @@ A custom Linux kernel RPM for **Fedora 44 aarch64 on the Surface Laptop 7
 
 This branch ports the working Linux 7.2 kernel onto upstream **7.4-rc1**.
 See [rebase notes](REBASE-7.4-rc1.md) for provenance and validation status.
+Release 2.0.2 adds upstream v4l2loopback 0.15.3, built against this kernel
+and signed using its trusted build key. Integrity lockdown remains enabled.
+Build: https://copr.fedorainfracloud.org/coprs/build/11284730 .
+The signed Azurefin v0.0.34-alpha image passed camera preview, input-only pause
+recovery, and idle hardware-release tests on Romulus13. Camera integration is
+provided by separate Azurefin camera packages; the kernel alone does not load
+the loopback module automatically.
 Boot, input, networking, camera and speaker playback have been tested on
 Romulus13. RPM release 2.0.1 includes an upstream WSA clock-management patch;
 the user confirmed speaker playback after subsequent suspend/resume tests.
-This exact RPM is retained in Azurefin v0.0.31-alpha on the testing channel.
 It also retains the opt-in, read-only SCM storage module for factory Bluetooth
 address detection. That module was hardware-tested on 7.2, not yet on 7.4.
 No write/erase capability or automatic boot-time storage probe is included.
