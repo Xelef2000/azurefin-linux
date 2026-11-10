@@ -1,0 +1,151 @@
+From: Felix <felix@niederer.dev>
+Subject: [PATCH] drm/msm: address GMU v2 lifecycle review for local testing
+
+Local experimental follow-up to the October 30 GMU v2 series. Reject absent
+or disabled GMU nodes before GPU initialization, make the MX domain link
+stateless, initialize the GMU lock in the common bind path, and quiesce the
+GPU only before component teardown. Remove devfreq before its QoS request.
+
+Release all preemption buffers on deferred component binding and ordinary
+GPU destruction. Cleanup is idempotent after partial initialization, and
+shuts down the timer only when it was initialized.
+
+These are downstream implementations of review findings, not upstream
+accepted fixes. Hardware validation and failure-injection testing remain
+outstanding.
+
+Link: https://lore.kernel.org/r/20261030-gmu-sync-state-fix-v2-0-89d3082d97af@oss.qualcomm.com
+Prepared with GPT-6-Astra via T3 Code.
+---
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
+--- a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
++++ b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
+@@ -2298,7 +2298,6 @@
+ 		goto err_mmio;
+ 	}
+ 
+-	mutex_init(&gmu->lock);
+ 
+ 	gmu->initialized = true;
+ 
+@@ -2475,7 +2474,8 @@
+ 	}
+ 
+ 	if (gmu->gmu_mxpd) {
+-		gmu_mx_link = device_link_add(gmu->dev, gmu->gmu_mxpd, DL_FLAG_PM_RUNTIME);
++		gmu_mx_link = device_link_add(gmu->dev, gmu->gmu_mxpd,
++					      DL_FLAG_PM_RUNTIME | DL_FLAG_STATELESS);
+ 		if (!gmu_mx_link) {
+ 			ret = -ENODEV;
+ 			goto detach_gmu_mxpd;
+@@ -2512,7 +2512,6 @@
+ 	/* Initialize RPMh */
+ 	a6xx_gmu_rpmh_init(gmu);
+ 
+-	mutex_init(&gmu->lock);
+ 	gmu->initialized = true;
+ 
+ 	return 0;
+@@ -2556,6 +2555,8 @@
+ 
+ 	if (WARN_ON(!gpu))
+ 		return -ENODEV;
++
++	mutex_init(&to_a6xx_gpu(to_adreno_gpu(gpu))->gmu.lock);
+ 
+ 	return bind(to_a6xx_gpu(to_adreno_gpu(gpu)), dev);
+ }
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gpu.c b/drivers/gpu/drm/msm/adreno/a6xx_gpu.c
+--- a/drivers/gpu/drm/msm/adreno/a6xx_gpu.c
++++ b/drivers/gpu/drm/msm/adreno/a6xx_gpu.c
+@@ -2325,6 +2325,7 @@
+ 		drm_gem_object_put(a6xx_gpu->shadow_bo);
+ 	}
+ 
++	a6xx_preempt_fini(gpu);
+ 	a6xx_llc_slices_destroy(a6xx_gpu);
+ 
+ 	adreno_gpu_cleanup(adreno_gpu);
+@@ -2710,7 +2711,10 @@
+ 	/* Check if there is a GMU phandle and set it up */
+ 	struct device_node *node __free(device_node) =
+ 		of_parse_phandle(pdev->dev.of_node, "qcom,gmu", 0);
+-	WARN_ON(!node);
++	if (!of_device_is_available(node)) {
++		kfree(a6xx_gpu);
++		return ERR_PTR(-ENODEV);
++	}
+ 	adreno_gpu->gmu_is_wrapper = of_device_is_compatible(node,
+ 							     "qcom,adreno-gmu-wrapper");
+ 
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_preempt.c b/drivers/gpu/drm/msm/adreno/a6xx_preempt.c
+--- a/drivers/gpu/drm/msm/adreno/a6xx_preempt.c
++++ b/drivers/gpu/drm/msm/adreno/a6xx_preempt.c
+@@ -349,8 +349,20 @@
+ 	struct a6xx_gpu *a6xx_gpu = to_a6xx_gpu(adreno_gpu);
+ 	int i;
+ 
+-	for (i = 0; i < gpu->nr_rings; i++)
++	if (a6xx_gpu->preempt_timer_initialized) {
++		timer_shutdown_sync(&a6xx_gpu->preempt_timer);
++		a6xx_gpu->preempt_timer_initialized = false;
++	}
++
++	/* Also handle partial init and a previous init failure. */
++	for (i = 0; i < ARRAY_SIZE(a6xx_gpu->preempt_bo); i++) {
+ 		msm_gem_kernel_put(a6xx_gpu->preempt_bo[i], gpu->vm);
++		a6xx_gpu->preempt_bo[i] = NULL;
++		msm_gem_kernel_put(a6xx_gpu->preempt_smmu_bo[i], gpu->vm);
++		a6xx_gpu->preempt_smmu_bo[i] = NULL;
++	}
++	msm_gem_kernel_put(a6xx_gpu->preempt_postamble_bo, gpu->vm);
++	a6xx_gpu->preempt_postamble_bo = NULL;
+ }
+ 
+ void a6xx_preempt_init(struct msm_gpu *gpu)
+@@ -385,6 +397,7 @@
+ 	preempt_prepare_postamble(a6xx_gpu);
+ 
+ 	timer_setup(&a6xx_gpu->preempt_timer, a6xx_preempt_timer, 0);
++	a6xx_gpu->preempt_timer_initialized = true;
+ 
+ 	return;
+ fail:
+diff --git a/drivers/gpu/drm/msm/adreno/adreno_device.c b/drivers/gpu/drm/msm/adreno/adreno_device.c
+--- a/drivers/gpu/drm/msm/adreno/adreno_device.c
++++ b/drivers/gpu/drm/msm/adreno/adreno_device.c
+@@ -256,8 +256,7 @@
+ 	struct msm_drm_private *priv = msm_drm_get_priv(master);
+ 	struct msm_gpu *gpu = dev_to_gpu(dev);
+ 
+-	if (pm_runtime_enabled(dev))
+-		WARN_ON_ONCE(adreno_system_suspend(dev));
++	/* The DRM master quiesces the GPU before unbinding its GMU. */
+ 	gpu->funcs->destroy(gpu);
+ 
+ 	priv->gpu_pdev = NULL;
+diff --git a/drivers/gpu/drm/msm/msm_gpu_devfreq.c b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+--- a/drivers/gpu/drm/msm/msm_gpu_devfreq.c
++++ b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+@@ -225,8 +225,9 @@
+ 	cancel_boost_work(df);
+ 
+ 	devfreq_cooling_unregister(gpu->cooling);
++	/* Remove the notifier before dropping the QoS request. */
++	devm_devfreq_remove_device(&gpu->pdev->dev, df->devfreq);
+ 	dev_pm_qos_remove_request(&df->boost_freq);
+-	devm_devfreq_remove_device(&gpu->pdev->dev, df->devfreq);
+ 	df->devfreq = NULL;
+ }
+ 
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gpu.h b/drivers/gpu/drm/msm/adreno/a6xx_gpu.h
+--- a/drivers/gpu/drm/msm/adreno/a6xx_gpu.h
++++ b/drivers/gpu/drm/msm/adreno/a6xx_gpu.h
+@@ -97,6 +97,7 @@
+ 	atomic_t preempt_state;
+ 	spinlock_t eval_lock;
+ 	struct timer_list preempt_timer;
++	bool preempt_timer_initialized;
+ 
+ 	unsigned int preempt_level;
+ 	bool uses_gmem;
