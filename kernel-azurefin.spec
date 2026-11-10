@@ -10,7 +10,7 @@
 Name:           kernel-azurefin
 %global source_version 7.4-rc1
 Version:        7.4~rc1
-Release:        %{?azurefin_release}%{!?azurefin_release:2.0.2}%{?dist}
+Release:        %{?azurefin_release}%{!?azurefin_release:2.0.3}%{?dist}
 Summary:        Surface Laptop 7 13-inch kernel for Azurefin
 License:        GPL-2.0-only
 URL:            https://github.com/Xelef2000/azurefin-linux
@@ -48,6 +48,8 @@ Patch32:         0032-arm64-dts-qcom-romulus-camera.patch
 Patch34:        0034-arm64-dts-qcom-romulus-upstream-camera-graph.patch
 Patch35:        0035-qcom-scm-storage-readonly-experiment.patch
 Patch36:        0036-asoc-lpass-wsa-runtime-clock-sleep.patch
+Patch37:        0037-crypto-qce-make-algorithms-opt-in.patch
+Patch38:        0038-crypto-qce-enable-power-management.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22
@@ -114,6 +116,15 @@ loopback=$(find %{buildroot}/usr/lib/modules/"$kver" -name 'v4l2loopback.ko*' -p
 test -n "$loopback"
 test -n "$(modinfo -F signer "$loopback")"
 test "$(modinfo -F vermagic "$loopback" | cut -d' ' -f1)" = "$kver"
+# QCE must bind so interconnect providers can finish sync_state; algorithms
+# remain opt-in (false by default) in the upstream power-management fix.
+grep -qx CONFIG_CRYPTO_DEV_QCE=m .config
+test -s drivers/crypto/qce/qcrypto.ko
+grep -qx 'static bool do_register_algos;' drivers/crypto/qce/core.c
+grep -Fq 'module_param(do_register_algos, bool, 0444);' drivers/crypto/qce/core.c
+qcrypto=$(find %{buildroot}/usr/lib/modules/"$kver" -name 'qcrypto.ko*' -print -quit)
+test -n "$qcrypto"
+test -n "$(modinfo -F signer "$qcrypto")"
 grep -qx CONFIG_MODULE_SIG_ALL=y .config
 grep -qx 'CONFIG_EXTRA_FIRMWARE=""' .config
 test ! -d %{buildroot}/usr/lib/firmware
