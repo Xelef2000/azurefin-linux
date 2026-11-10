@@ -52,7 +52,7 @@ blocked after synchronization is corrected.
 - [x] Apply both patches to exact 7.4-rc1 sources with zero fuzz.
 - [x] Run full RPM preparation and olddefconfig; QCE=m now survives.
 - [x] Audit staged source contents.
-- [ ] Complete isolated COPR build and RPM signature/module checks.
+- [x] Complete isolated COPR build and RPM signature/module checks.
 - [ ] Prepare test deployment preserving a known-working rollback.
 - [ ] Boot with user ready for encrypted-root unlock.
 - [ ] Confirm QCE binds, algorithms remain disabled, device runtime-suspends,
@@ -67,3 +67,16 @@ Read-only local sleep instrumentation records pre/post/20-second-settled JSON
 under /var/log/azurefin-sleep, including CLOCK_BOOTTIME and CLOCK_MONOTONIC.
 It is not a periodic sampler, does not trigger sleep/wake, and changes no power
 policy. It is currently device-local, not part of the distro release.
+
+## Candidate build results
+
+COPR build [11296288](https://copr.fedorainfracloud.org/coprs/build/11296288)
+succeeded. The downloaded aarch64 RPM passed digest/signature verification
+against the previously used azurefin-kernel COPR key in an isolated RPM database.
+Both qcrypto and v4l2loopback have the expected 2.0.3 vermagic and kernel-generated
+signer. The RPM checks confirm QCE=m and default-disabled algorithm registration.
+
+Image draft: https://github.com/Xelef2000/azurefin/pull/40
+Tag-only signed candidate: v0.0.36-alpha, source 0e2d800.
+Build: https://github.com/Xelef2000/azurefin/actions/runs/42790929556
+No release-channel promotion or hardware boot yet.
