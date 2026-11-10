@@ -10,7 +10,7 @@
 Name:           kernel-azurefin
 %global source_version 7.4-rc1
 Version:        7.4~rc1
-Release:        %{?azurefin_release}%{!?azurefin_release:2.0.4}%{?dist}
+Release:        %{?azurefin_release}%{!?azurefin_release:2.0.5}%{?dist}
 Summary:        Surface Laptop 7 13-inch kernel for Azurefin
 License:        GPL-2.0-only
 URL:            https://github.com/Xelef2000/azurefin-linux
@@ -120,6 +120,12 @@ rm -f %{buildroot}/usr/lib/modules/"$kver"/build \
 depmod -b %{buildroot}/usr "$kver"
 
 %check
+# Diagnostic-only candidate: staged suspend tests, no automatic test/watchdog.
+grep -qx CONFIG_PM_DEBUG=y .config
+grep -qx CONFIG_PM_SLEEP_DEBUG=y .config
+grep -qx CONFIG_PM_ADVANCED_DEBUG=y .config
+grep -qx "# CONFIG_PM_TEST_SUSPEND is not set" .config
+! grep -qx CONFIG_DPM_WATCHDOG=y .config
 kver=$(make -s ARCH=arm64 LLVM=1 kernelrelease)
 loopback=$(find %{buildroot}/usr/lib/modules/"$kver" -name 'v4l2loopback.ko*' -print -quit)
 test -n "$loopback"
