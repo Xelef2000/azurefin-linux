@@ -10,7 +10,7 @@
 Name:           kernel-azurefin
 %global source_version 7.4-rc1
 Version:        7.4~rc1
-Release:        %{?azurefin_release}%{!?azurefin_release:2.0.3}%{?dist}
+Release:        %{?azurefin_release}%{!?azurefin_release:2.0.4}%{?dist}
 Summary:        Surface Laptop 7 13-inch kernel for Azurefin
 License:        GPL-2.0-only
 URL:            https://github.com/Xelef2000/azurefin-linux
@@ -50,6 +50,15 @@ Patch35:        0035-qcom-scm-storage-readonly-experiment.patch
 Patch36:        0036-asoc-lpass-wsa-runtime-clock-sleep.patch
 Patch37:        0037-crypto-qce-make-algorithms-opt-in.patch
 Patch38:        0038-crypto-qce-enable-power-management.patch
+Patch39:        0039-drm-msm-fix-remove-drvdata.patch
+Patch40:        0040-drm-msm-stateless-cxpd-link.patch
+Patch41:        0041-drm-msm-separate-drm-private-data.patch
+Patch42:        0042-drm-msm-simplify-adreno-probe.patch
+Patch43:        0043-drm-msm-standalone-component-model.patch
+Patch44:        0044-drm-msm-bind-gmu-driver.patch
+Patch45:        0045-drm-msm-remove-dead-gpu-ops.patch
+Patch46:        0046-drm-msm-consolidate-msm-probe.patch
+Patch47:        0047-drm-msm-gmu-lifecycle-review-fixes.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22
