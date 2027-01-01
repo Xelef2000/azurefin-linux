@@ -1,0 +1,90 @@
+Subject: rtc: qcom: gate alarm work until RTC registration succeeds
+
+Initialize the RTC before registering the GLINK client and suppress
+alarm work until registration succeeds. Unregister the client and drain
+work on probe failure so callbacks cannot outlive the driver data.
+
+---
+diff --git a/drivers/rtc/rtc-qcom-glink.c b/drivers/rtc/rtc-qcom-glink.c
+--- a/drivers/rtc/rtc-qcom-glink.c
++++ b/drivers/rtc/rtc-qcom-glink.c
+@@ -82,6 +82,7 @@
+ 
+ 	struct completion	ack;
+ 	struct work_struct	alarm_work;
++	bool			alarm_ready;
+ 
+ 	spinlock_t		state_lock;
+ 	bool			service_up;
+@@ -353,7 +354,9 @@
+ 		le32_to_cpu(hdr->owner), len);
+ 
+ 	if (le32_to_cpu(hdr->opcode) == RTC_GLINK_ALARM_EXPIRED) {
+-		schedule_work(&rtc_glink->alarm_work);
++		/* Pair with the release after RTC registration completes. */
++		if (smp_load_acquire(&rtc_glink->alarm_ready))
++			schedule_work(&rtc_glink->alarm_work);
+ 		return;
+ 	}
+ 
+@@ -528,6 +531,14 @@
+ 	INIT_WORK(&rtc_glink->alarm_work, qcom_rtc_glink_alarm_work);
+ 	dev_set_drvdata(dev, rtc_glink);
+ 
++	rtc_glink->rtc = devm_rtc_allocate_device(dev);
++	if (IS_ERR(rtc_glink->rtc))
++		return PTR_ERR(rtc_glink->rtc);
++
++	rtc_glink->rtc->ops = &qcom_rtc_glink_rtc_ops;
++	rtc_glink->rtc->range_min = 0;
++	rtc_glink->rtc->range_max = U32_MAX;
++
+ 	rtc_glink->client = devm_pmic_glink_client_alloc(dev,
+ 							 PMIC_GLINK_OWNER_RTC,
+ 							 qcom_rtc_glink_callback,
+@@ -538,29 +549,31 @@
+ 				     "failed to allocate glink client\n");
+ 
+ 	pmic_glink_client_register(rtc_glink->client);
+-
+ 	ret = qcom_rtc_glink_get_time(rtc_glink, &tm);
+ 	if (ret) {
+-		pmic_glink_client_unregister(rtc_glink->client);
+ 		if (ret == -ECONNRESET)
+-			return -EPROBE_DEFER;
+-		return dev_err_probe(dev, -ENODEV,
+-				     "RTC GLINK firmware is not available\n");
++			ret = -EPROBE_DEFER;
++		else
++			ret = dev_err_probe(dev, -ENODEV,
++					    "RTC GLINK firmware is not available\n");
++		goto unregister_client;
+ 	}
+ 
+ 	device_init_wakeup(dev, true);
+-
+-	rtc_glink->rtc = devm_rtc_allocate_device(dev);
+-	if (IS_ERR(rtc_glink->rtc)) {
+-		pmic_glink_client_unregister(rtc_glink->client);
+-		return PTR_ERR(rtc_glink->rtc);
++	ret = devm_rtc_register_device(rtc_glink->rtc);
++	if (ret) {
++		device_init_wakeup(dev, false);
++		goto unregister_client;
+ 	}
+ 
+-	rtc_glink->rtc->ops = &qcom_rtc_glink_rtc_ops;
+-	rtc_glink->rtc->range_min = 0;
+-	rtc_glink->rtc->range_max = U32_MAX;
++	/* Publish the fully registered RTC before accepting alarm events. */
++	smp_store_release(&rtc_glink->alarm_ready, true);
++	return 0;
+ 
+-	return devm_rtc_register_device(rtc_glink->rtc);
++unregister_client:
++	pmic_glink_client_unregister(rtc_glink->client);
++	cancel_work_sync(&rtc_glink->alarm_work);
++	return ret;
+ }
+ 
+ static void qcom_rtc_glink_remove(struct auxiliary_device *adev)

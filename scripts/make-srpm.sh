@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-work="$repo/work"
+work="${AZUREFIN_WORK:-$repo/work}"
 mkdir -p "$work"/{BUILD,BUILDROOT,RPMS,SRPMS,SOURCES,SPECS}
 cp "$repo"/SOURCES/* "$work/SOURCES/"
-archive="$work/SOURCES/linux-7.4-rc1.tar.gz"
+archive="$work/SOURCES/linux-7.4.tar.xz"
 if [[ -n ${KERNEL_SOURCE:-} ]]; then
     cp -- "$KERNEL_SOURCE" "$archive"
 elif [[ ! -f "$archive" ]]; then
     curl --fail --location --retry 3 --output "$archive" \
-        https://git.kernel.org/torvalds/t/linux-7.4-rc1.tar.gz
+        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.4.tar.xz
 fi
 printf '%s  %s\n' \
-    ba2c8788888a4f2e4b8895f377d924aff463954f636bb491fe4199d1f7c4a8c2dc746fdfe08c3314135afec8b283ab6b41542dcc571dc53c365c45f9842865a7 \
-    "$archive" | sha512sum --check
+    59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6 \
+    "$archive" | sha256sum --check
 spec="$repo/kernel-azurefin.spec"
 loopback="$work/SOURCES/v4l2loopback-0.15.3.tar.gz"
 if [[ ! -f "$loopback" ]]; then
@@ -27,6 +27,7 @@ fi
 printf '%s  %s\n' \
     26b83ab787ead3a9381c555453e3e5f72d212fc581c2dcac85e061b4cddf0f80 \
     "$loopback" | sha256sum --check
+if [[ ${1:-} == --sources-only ]]; then exit 0; fi
 if [[ -n ${RPM_RELEASE:-} ]]; then
     [[ $RPM_RELEASE =~ ^[0-9]+(\.[0-9]+)*$ ]] || {
         echo "RPM_RELEASE must contain only dot-separated numbers" >&2; exit 2;

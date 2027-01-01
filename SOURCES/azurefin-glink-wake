@@ -1,0 +1,33 @@
+#!/bin/bash
+# Suppress charger chatter only for a USB-powered Romulus13 suspend.
+# GLINK also delivers RTC events. Leave it alone during wake-alarm tests.
+set -eu
+[[ ${2:-} == suspend ]] || exit 0
+state=/run/azurefin-glink-wake
+if [[ $1 == post ]]; then
+    [[ -f $state ]] || exit 0
+    read -r wake < "$state"
+    if [[ -e $wake ]]; then
+        echo enabled > "$wake"
+    fi
+    rm -f "$state"
+    exit 0
+fi
+[[ $1 == pre && ! -e $state ]] || exit 0
+grep -Fxzq 'microsoft,romulus13' /sys/firmware/devicetree/base/compatible || exit 0
+[[ $(cat /sys/class/power_supply/qcom-battmgr-usb/online) == 1 ]] || exit 0
+for alarm in /sys/class/rtc/rtc*/wakealarm; do
+    [[ -e $alarm ]] || continue
+    value=$(cat "$alarm") || exit 0
+    [[ -z $value ]] || exit 0
+done
+for channel in /sys/bus/rpmsg/devices/*; do
+    [[ -r $channel/name ]] || continue
+    [[ $(cat "$channel/name") == PMIC_RTR_ADSP_APPS ]] || continue
+    wake=$(realpath -e "$channel/../power/wakeup") || exit 0
+    [[ $wake == */6800000.remoteproc:glink-edge/power/wakeup ]] || exit 0
+    [[ $(cat "$wake") == enabled ]] || exit 0
+    echo "$wake" > "$state"
+    echo disabled > "$wake"
+    exit 0
+done

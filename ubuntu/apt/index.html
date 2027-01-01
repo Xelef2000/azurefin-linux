@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Azurefin kernels for Ubuntu · Romulus13</title>
+<style>body{max-width:52rem;margin:7vh auto;padding:0 1.4rem;font:17px/1.6 system-ui;color:#19324a;background:#f7fafc}h1{line-height:1.15;letter-spacing:-.04em}pre{overflow:auto;padding:1em;border-radius:10px;background:#102b41;color:#edfbff;font-size:.85em}a{color:#075a9a}strong{color:#984000}code{overflow-wrap:anywhere}</style>
+<main>
+<p>AZUREFIN / RESOLUTE TESTING</p>
+<h1>Surface Laptop 7 · Ubuntu ARM64</h1>
+<p>Experimental kernels for the 13.8-inch Romulus13 on Ubuntu 26.04 with dracut. Installation and boot were tested in QEMU. Physical hardware validation is pending.</p>
+<p><strong>Unsigned EFI image.</strong> APT signatures authenticate the packages. Secure Boot needs separate image signing. Keep a working Ubuntu boot entry and recovery media. Firmware and IPTSD are separate. Installing a kernel can change the default boot entry.</p>
+<h2>Enable the testing channel</h2>
+<p>Check the key fingerprint against the <a href="https://github.com/Xelef2000/azurefin-linux/releases/tag/ubuntu-7.4.0-2.0.16-1">release notes</a>. Review the proposed installation and cancel if it would remove an existing kernel or replace your initramfs generator.</p>
+<pre>(set -e
+base=https://xelef2000.github.io/azurefin-linux
+key=azurefin-archive-keyring.gpg
+curl -fsSLo "$key" "$base/$key"
+test "$(gpg --show-keys --with-colons "$key" | awk -F: '$1=="fpr"{print $10;exit}')" = "@FINGERPRINT@"
+sudo install -Dm644 "$key" "/etc/apt/keyrings/$key"
+printf '%s\n' "deb [arch=arm64 signed-by=/etc/apt/keyrings/$key] $base/ resolute-testing main" | sudo tee /etc/apt/sources.list.d/azurefin.list
+sudo apt update
+sudo apt install linux-azurefin-romulus13)</pre>
+<p>Before rebooting, check that the bootloader loads the matching kernel, initramfs and Romulus13 device tree. See the <a href="https://github.com/Xelef2000/azurefin-linux/blob/ubuntu/resolute-testing/ubuntu/README.md">installation and recovery guide</a>.</p>
+<h2>Stop tracking new builds</h2>
+<pre>sudo apt remove linux-azurefin-romulus13
+sudo rm /etc/apt/sources.list.d/azurefin.list
+sudo apt update</pre>
+<p>This leaves installed kernel images in place. Boot a known-good Ubuntu kernel before purging a test image. Avoid autoremove until you have verified your fallback.</p>
+<p><a href="azurefin-archive-keyring.gpg">Archive key</a> · <a href="azurefin.sources">Deb822 source</a> · <a href="dists/resolute-testing/InRelease">Signed index</a></p>
+</main></html>

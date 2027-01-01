@@ -1,0 +1,47 @@
+Subject: rtc: qcom: add opt-in read-only timer probe
+
+Add an opt-in probe of one timer read request for hardware diagnosis.
+Do not register an RTC or write an alarm in this diagnostic mode.
+
+---
+diff --git a/drivers/rtc/rtc-qcom-glink.c b/drivers/rtc/rtc-qcom-glink.c
+--- a/drivers/rtc/rtc-qcom-glink.c
++++ b/drivers/rtc/rtc-qcom-glink.c
+@@ -512,14 +512,22 @@
+ 	.alarm_irq_enable = qcom_rtc_glink_alarm_irq_enable,
+ };
+ 
++static int diagnostic_timer = -1;
++module_param(diagnostic_timer, int, 0400);
++MODULE_PARM_DESC(diagnostic_timer, "Read timer 0 or 1 for diagnostics only");
++
+ static int qcom_rtc_glink_probe(struct auxiliary_device *adev,
+ 				const struct auxiliary_device_id *id)
+ {
+ 	struct device *dev = &adev->dev;
+ 	struct qcom_rtc_glink *rtc_glink;
+ 	struct rtc_time tm;
++	u32 timer_value = 0;
+ 	int ret;
+ 
++	if (diagnostic_timer < -1 || diagnostic_timer > 1)
++		return -EINVAL;
++
+ 	rtc_glink = devm_kzalloc(dev, sizeof(*rtc_glink), GFP_KERNEL);
+ 	if (!rtc_glink)
+ 		return -ENOMEM;
+@@ -549,6 +557,14 @@
+ 				     "failed to allocate glink client\n");
+ 
+ 	pmic_glink_client_register(rtc_glink->client);
++	if (diagnostic_timer >= 0) {
++		ret = qcom_rtc_glink_get_timer_value(rtc_glink,
++						     diagnostic_timer, &timer_value);
++		dev_info(dev, "read-only timer %d: result=%d value=%u\n",
++			 diagnostic_timer, ret, timer_value);
++		ret = -ENODEV;
++		goto unregister_client;
++	}
+ 	ret = qcom_rtc_glink_get_time(rtc_glink, &tm);
+ 	if (ret) {
+ 		if (ret == -ECONNRESET)

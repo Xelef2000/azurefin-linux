@@ -1,0 +1,204 @@
+Subject: rtc: qcom: add opt-in relative alarm compatibility mode
+
+Provide an experimental relative alarm interface for firmware that responds
+to timer queries but does not implement the real-time request.
+
+---
+diff --git a/drivers/rtc/rtc-qcom-glink.c b/drivers/rtc/rtc-qcom-glink.c
+--- a/drivers/rtc/rtc-qcom-glink.c
++++ b/drivers/rtc/rtc-qcom-glink.c
+@@ -16,6 +16,8 @@
+ 
+ #define PMIC_GLINK_OWNER_RTC		32784
+ 
++#define RTC_GLINK_SET_ALARM_POLICY	0x62
++#define RTC_GLINK_GET_ALARM_POLICY	0x64
+ #define RTC_GLINK_SET_TIMER_VALUE	0x63
+ #define RTC_GLINK_GET_TIMER_VALUE	0x65
+ #define RTC_GLINK_GET_REAL_TIME		0x68
+@@ -75,6 +77,10 @@
+ 	__le32			real_time_data[4];
+ };
+ 
++static bool legacy_alarm;
++module_param(legacy_alarm, bool, 0400);
++MODULE_PARM_DESC(legacy_alarm, "Enable experimental relative alarm protocol");
++
+ struct qcom_rtc_glink {
+ 	struct device		*dev;
+ 	struct pmic_glink_client *client;
+@@ -175,6 +181,41 @@
+ 	return 0;
+ }
+ 
++/* Hamoa firmware uses timer 1 for a relative DC alarm. */
++static int qcom_rtc_glink_legacy_set(struct qcom_rtc_glink *rtc_glink,
++				     u32 opcode, u32 value)
++{
++	struct qcom_rtc_glink_set_timer_req msg = {
++		.hdr.owner = cpu_to_le32(PMIC_GLINK_OWNER_RTC),
++		.hdr.type = cpu_to_le32(PMIC_GLINK_REQ_RESP),
++		.hdr.opcode = cpu_to_le32(opcode),
++		.timer_id = cpu_to_le32(1),
++		.timer_value = cpu_to_le32(value),
++	};
++
++	return qcom_rtc_glink_request(rtc_glink, &msg, sizeof(msg));
++}
++
++static int qcom_rtc_glink_legacy_policy(struct qcom_rtc_glink *rtc_glink,
++					u32 *value)
++{
++	struct qcom_rtc_glink_get_timer_req msg = {
++		.hdr.owner = cpu_to_le32(PMIC_GLINK_OWNER_RTC),
++		.hdr.type = cpu_to_le32(PMIC_GLINK_REQ_RESP),
++		.hdr.opcode = cpu_to_le32(RTC_GLINK_GET_ALARM_POLICY),
++		.timer_id = cpu_to_le32(1),
++	};
++	int ret;
++
++	ret = qcom_rtc_glink_request(rtc_glink, &msg, sizeof(msg));
++	if (ret)
++		return ret;
++	if (!rtc_glink->resp_valid)
++		return -EIO;
++	*value = rtc_glink->resp_value;
++	return 0;
++}
++
+ static int qcom_rtc_glink_get_real_time(struct qcom_rtc_glink *rtc_glink, struct rtc_time *tm)
+ {
+ 	struct qcom_rtc_glink_generic_req msg = {
+@@ -355,6 +396,8 @@
+ 
+ 	if (le32_to_cpu(hdr->opcode) == RTC_GLINK_ALARM_EXPIRED) {
+ 		/* Pair with the release after RTC registration completes. */
++		if (legacy_alarm)
++			pm_wakeup_event(rtc_glink->dev, 5000);
+ 		if (smp_load_acquire(&rtc_glink->alarm_ready))
+ 			schedule_work(&rtc_glink->alarm_work);
+ 		return;
+@@ -384,8 +427,9 @@
+ 	}
+ 
+ 	switch (le32_to_cpu(hdr->opcode)) {
++	case RTC_GLINK_GET_ALARM_POLICY:
++	case RTC_GLINK_SET_ALARM_POLICY:
+ 	case RTC_GLINK_GET_TIMER_VALUE:
+-		fallthrough;
+ 	case RTC_GLINK_SET_TIMER_VALUE: {
+ 		const struct qcom_rtc_glink_timer_resp *resp = data;
+ 
+@@ -395,7 +439,10 @@
+ 		}
+ 		rtc_glink->resp_value = le32_to_cpu(resp->value);
+ 		rtc_glink->resp_valid = true;
+-		rtc_glink->error = 0;
++		rtc_glink->error = legacy_alarm &&
++			(le32_to_cpu(hdr->opcode) == RTC_GLINK_SET_TIMER_VALUE ||
++			 le32_to_cpu(hdr->opcode) == RTC_GLINK_SET_ALARM_POLICY) &&
++			rtc_glink->resp_value ? -EIO : 0;
+ 		dev_dbg(rtc_glink->dev, "ACK opcode=0x%x resp_value=%u\n",
+ 			le32_to_cpu(hdr->opcode), rtc_glink->resp_value);
+ 		break;
+@@ -512,6 +559,78 @@
+ 	.alarm_irq_enable = qcom_rtc_glink_alarm_irq_enable,
+ };
+ 
++/* The system clock supplies wall time; never set the firmware RTC. */
++static int qcom_rtc_glink_legacy_read_time(struct device *dev,
++					   struct rtc_time *tm)
++{
++	rtc_time64_to_tm(ktime_get_real_seconds(), tm);
++	return 0;
++}
++
++static int qcom_rtc_glink_legacy_irq_enable(struct device *dev,
++					    unsigned int enabled)
++{
++	return qcom_rtc_glink_legacy_set(dev_get_drvdata(dev),
++					 RTC_GLINK_SET_ALARM_POLICY, !!enabled);
++}
++
++static int qcom_rtc_glink_legacy_set_alarm(struct device *dev,
++					  struct rtc_wkalrm *alarm)
++{
++	struct qcom_rtc_glink *rtc_glink = dev_get_drvdata(dev);
++	time64_t delta;
++	int ret;
++
++	if (alarm->enabled) {
++		delta = rtc_tm_to_time64(&alarm->time) - ktime_get_real_seconds();
++		if (delta <= 0 || delta >= U32_MAX)
++			return -EINVAL;
++	}
++	ret = qcom_rtc_glink_legacy_irq_enable(dev, 0);
++	if (ret)
++		return ret;
++	if (!alarm->enabled)
++		return qcom_rtc_glink_legacy_set(rtc_glink,
++						 RTC_GLINK_SET_TIMER_VALUE, 0);
++	ret = qcom_rtc_glink_legacy_set(rtc_glink,
++					 RTC_GLINK_SET_TIMER_VALUE, delta);
++	if (ret)
++		return ret;
++	return qcom_rtc_glink_legacy_irq_enable(dev, 1);
++}
++
++static int qcom_rtc_glink_legacy_read_alarm(struct device *dev,
++					   struct rtc_wkalrm *alarm)
++{
++	struct qcom_rtc_glink *rtc_glink = dev_get_drvdata(dev);
++	u32 remaining, enabled;
++	int ret;
++
++	ret = qcom_rtc_glink_get_timer_value(rtc_glink, 1, &remaining);
++	if (ret)
++		return ret;
++	if (remaining == U32_MAX) {
++		memset(alarm, 0, sizeof(*alarm));
++		rtc_time64_to_tm(ktime_get_real_seconds(), &alarm->time);
++		return 0;
++	}
++	ret = qcom_rtc_glink_legacy_policy(rtc_glink, &enabled);
++	if (ret)
++		return ret;
++	if (enabled > 1)
++		return -EPROTO;
++	rtc_time64_to_tm(ktime_get_real_seconds() + remaining, &alarm->time);
++	alarm->enabled = !!enabled;
++	return 0;
++}
++
++static const struct rtc_class_ops qcom_rtc_glink_legacy_ops = {
++	.read_time = qcom_rtc_glink_legacy_read_time,
++	.read_alarm = qcom_rtc_glink_legacy_read_alarm,
++	.set_alarm = qcom_rtc_glink_legacy_set_alarm,
++	.alarm_irq_enable = qcom_rtc_glink_legacy_irq_enable,
++};
++
+ static int diagnostic_timer = -1;
+ module_param(diagnostic_timer, int, 0400);
+ MODULE_PARM_DESC(diagnostic_timer, "Read timer 0 or 1 for diagnostics only");
+@@ -543,7 +662,8 @@
+ 	if (IS_ERR(rtc_glink->rtc))
+ 		return PTR_ERR(rtc_glink->rtc);
+ 
+-	rtc_glink->rtc->ops = &qcom_rtc_glink_rtc_ops;
++	rtc_glink->rtc->ops = legacy_alarm ? &qcom_rtc_glink_legacy_ops :
++					    &qcom_rtc_glink_rtc_ops;
+ 	rtc_glink->rtc->range_min = 0;
+ 	rtc_glink->rtc->range_max = U32_MAX;
+ 
+@@ -565,7 +685,10 @@
+ 		ret = -ENODEV;
+ 		goto unregister_client;
+ 	}
+-	ret = qcom_rtc_glink_get_time(rtc_glink, &tm);
++	if (legacy_alarm)
++		ret = qcom_rtc_glink_get_timer_value(rtc_glink, 1, &timer_value);
++	else
++		ret = qcom_rtc_glink_get_time(rtc_glink, &tm);
+ 	if (ret) {
+ 		if (ret == -ECONNRESET)
+ 			ret = -EPROBE_DEFER;

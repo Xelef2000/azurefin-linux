@@ -1,0 +1,100 @@
+Subject: rtc: qcom: expose read-only firmware timer and policy pairs in legacy mode
+
+Report raw timer IDs 0 and 1 in order under the RTC operations lock.
+Keep policy reads separate so a timer check never requires opcode 0x64.
+
+---
+diff --git a/drivers/rtc/rtc-qcom-glink.c b/drivers/rtc/rtc-qcom-glink.c
+--- a/drivers/rtc/rtc-qcom-glink.c
++++ b/drivers/rtc/rtc-qcom-glink.c
+@@ -197,13 +197,13 @@
+ }
+ 
+ static int qcom_rtc_glink_legacy_policy(struct qcom_rtc_glink *rtc_glink,
+-					u32 *value)
++					u32 id, u32 *value)
+ {
+ 	struct qcom_rtc_glink_get_timer_req msg = {
+ 		.hdr.owner = cpu_to_le32(PMIC_GLINK_OWNER_RTC),
+ 		.hdr.type = cpu_to_le32(PMIC_GLINK_REQ_RESP),
+ 		.hdr.opcode = cpu_to_le32(RTC_GLINK_GET_ALARM_POLICY),
+-		.timer_id = cpu_to_le32(1),
++		.timer_id = cpu_to_le32(id),
+ 	};
+ 	int ret;
+ 
+@@ -614,7 +614,7 @@
+ 		rtc_time64_to_tm(ktime_get_real_seconds(), &alarm->time);
+ 		return 0;
+ 	}
+-	ret = qcom_rtc_glink_legacy_policy(rtc_glink, &enabled);
++	ret = qcom_rtc_glink_legacy_policy(rtc_glink, 1, &enabled);
+ 	if (ret)
+ 		return ret;
+ 	if (enabled > 1)
+@@ -631,6 +631,52 @@
+ 	.alarm_irq_enable = qcom_rtc_glink_legacy_irq_enable,
+ };
+ 
++/* Read the firmware directly, independently of the core alarm queue. */
++static ssize_t firmware_read_pair(struct device *dev, char *buf, bool policy)
++{
++	struct rtc_device *rtc = to_rtc_device(dev);
++	struct qcom_rtc_glink *glink = dev_get_drvdata(dev->parent);
++	u32 values[2], id;
++	int ret;
++
++	/* Share the RTC core's serialization of the single GLINK request. */
++	rtc_lock(rtc);
++	for (id = 0; id < ARRAY_SIZE(values); id++) {
++		if (policy)
++			ret = qcom_rtc_glink_legacy_policy(glink, id, &values[id]);
++		else
++			ret = qcom_rtc_glink_get_timer_value(glink, id, &values[id]);
++		if (ret)
++			break;
++	}
++	rtc_unlock(rtc);
++	if (ret)
++		return ret;
++
++	return sysfs_emit(buf, "%u %u\n", values[0], values[1]);
++}
++
++static ssize_t firmware_timers_show(struct device *dev,
++				    struct device_attribute *attr, char *buf)
++{
++	return firmware_read_pair(dev, buf, false);
++}
++static DEVICE_ATTR_ADMIN_RO(firmware_timers);
++
++static ssize_t firmware_policies_show(struct device *dev,
++				      struct device_attribute *attr, char *buf)
++{
++	return firmware_read_pair(dev, buf, true);
++}
++static DEVICE_ATTR_ADMIN_RO(firmware_policies);
++
++static struct attribute *firmware_attrs[] = {
++	&dev_attr_firmware_timers.attr,
++	&dev_attr_firmware_policies.attr,
++	NULL,
++};
++ATTRIBUTE_GROUPS(firmware);
++
+ static int diagnostic_timer = -1;
+ module_param(diagnostic_timer, int, 0400);
+ MODULE_PARM_DESC(diagnostic_timer, "Read timer 0 or 1 for diagnostics only");
+@@ -698,6 +744,12 @@
+ 		goto unregister_client;
+ 	}
+ 
++	if (legacy_alarm) {
++		ret = rtc_add_groups(rtc_glink->rtc, firmware_groups);
++		if (ret)
++			goto unregister_client;
++	}
++
+ 	device_init_wakeup(dev, true);
+ 	ret = devm_rtc_register_device(rtc_glink->rtc);
+ 	if (ret) {

@@ -1,0 +1,2 @@
+FROM registry.fedoraproject.org/fedora:44
+RUN dnf5 install -y clang llvm lld rust rust-src rustfmt bindgen-cli make gcc binutils bc bison flex perl python3 openssl openssl-devel elfutils-libelf-devel dwarves kmod findutils diffutils zstd rsync cpio rpm-build patch tar xz gzip dtc git-core

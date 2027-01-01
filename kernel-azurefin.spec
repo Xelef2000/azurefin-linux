@@ -8,16 +8,17 @@
 %global _default_patch_fuzz 2
 
 Name:           kernel-azurefin
-%global source_version 7.4-rc1
-Version:        7.4~rc1
-Release:        %{?azurefin_release}%{!?azurefin_release:2.0.2}%{?dist}
+%global source_version 7.4
+Version:        7.4
+Release:        %{?azurefin_release}%{!?azurefin_release:2.0.16}%{?dist}
 Summary:        Surface Laptop 7 13-inch kernel for Azurefin
 License:        GPL-2.0-only
 URL:            https://github.com/Xelef2000/azurefin-linux
-Source0:        https://git.kernel.org/torvalds/t/linux-%{source_version}.tar.gz
+Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{source_version}.tar.xz
 Source1:        config-microsoft-romulus.aarch64
 # git archive of upstream v0.15.3, commit a7e4a4dea36187ad3550c797d647bcc50faced42.
 Source2:        v4l2loopback-0.15.3.tar.gz
+Source3:        azurefin-glink-wake
 Patch1:         0001-dma-qcom-gpi-add-qspi.patch
 Patch2:         0002-spi-geni-qcom-add-qspi.patch
 Patch3:         0003-hid-doc-fix-output-report-description.patch
@@ -48,6 +49,17 @@ Patch32:         0032-arm64-dts-qcom-romulus-camera.patch
 Patch34:        0034-arm64-dts-qcom-romulus-upstream-camera-graph.patch
 Patch35:        0035-qcom-scm-storage-readonly-experiment.patch
 Patch36:        0036-asoc-lpass-wsa-runtime-clock-sleep.patch
+Patch37:        0037-crypto-qce-make-algorithms-opt-in.patch
+Patch38:        0038-crypto-qce-enable-power-management.patch
+Patch39:        0039-qcom-pmic-glink-rtc-client.patch
+Patch40:        0040-rtc-qcom-glink.patch
+Patch41:        0041-probe-cleanup.patch
+Patch42:        0042-read-only-timer-probe.patch
+Patch43:        0043-legacy-relative-alarm.patch
+Patch44:        0044-firmware-readback.patch
+
+Patch45:        0045-glink-edge-wakeup.patch
+Patch46:        0046-romulus13-microphones.patch
 
 ExclusiveArch:  aarch64
 BuildRequires:  clang >= 22
@@ -65,7 +77,7 @@ Provides:       kernel-core = %{version}-%{release}
 Requires:       kmod
 
 %description
-Experimental upstream Linux 7.4-rc1 kernel, ported from the working Azurefin
+Experimental upstream Linux 7.4 kernel, ported from the working Azurefin
 7.2 kernel and its pmOS 7.2-r14 patch set.
 Includes SPI-HID/GPI fixes, charging/USB, Wi-Fi and battery reporting work.
 For bootc image assembly only: initramfs and bootloader configuration belong
@@ -82,6 +94,7 @@ scripts/config --set-str LOCALVERSION "-azurefin.%{release}"
 scripts/config --disable LOCALVERSION_AUTO --enable FS_VERITY
 scripts/config --module VIDEO_OV02C10 --module PHY_QCOM_MIPI_CSI2
 scripts/config --enable MTD --module MTD_QCOM_SCM_STORAGE
+scripts/config --module RTC_DRV_QCOM_GLINK
 make ARCH=arm64 LLVM=1 olddefconfig
 
 %build
@@ -93,6 +106,7 @@ make ARCH=arm64 LLVM=1 %{?_smp_mflags} \
 make ARCH=arm64 LLVM=1 %{?_smp_mflags} M="$PWD/v4l2loopback-0.15.3" modules
 
 %install
+install -Dm0755 %{SOURCE3} %{buildroot}/usr/lib/systemd/system-sleep/azurefin-glink-wake
 kver=$(make -s ARCH=arm64 LLVM=1 kernelrelease)
 make ARCH=arm64 LLVM=1 INSTALL_MOD_PATH=%{buildroot}/usr \
     INSTALL_MOD_STRIP=1 modules_install
@@ -109,11 +123,26 @@ rm -f %{buildroot}/usr/lib/modules/"$kver"/build \
 depmod -b %{buildroot}/usr "$kver"
 
 %check
+grep -qx CONFIG_RPMSG_QCOM_GLINK_SMEM=m .config
+test -s drivers/rpmsg/qcom_glink_smem.ko
+bash -n %{SOURCE3}
 kver=$(make -s ARCH=arm64 LLVM=1 kernelrelease)
 loopback=$(find %{buildroot}/usr/lib/modules/"$kver" -name 'v4l2loopback.ko*' -print -quit)
 test -n "$loopback"
 test -n "$(modinfo -F signer "$loopback")"
 test "$(modinfo -F vermagic "$loopback" | cut -d' ' -f1)" = "$kver"
+grep -qx CONFIG_RTC_DRV_QCOM_GLINK=m .config
+test -s drivers/rtc/rtc-qcom-glink.ko
+test -n "$(find %{buildroot}/usr/lib/modules/"$kver" -name 'rtc-qcom-glink.ko*' -print -quit)"
+# QCE must bind so interconnect providers can finish sync_state; algorithms
+# remain opt-in (false by default) in the upstream power-management fix.
+grep -qx CONFIG_CRYPTO_DEV_QCE=m .config
+test -s drivers/crypto/qce/qcrypto.ko
+grep -qx 'static bool do_register_algos;' drivers/crypto/qce/core.c
+grep -Fq 'module_param(do_register_algos, bool, 0444);' drivers/crypto/qce/core.c
+qcrypto=$(find %{buildroot}/usr/lib/modules/"$kver" -name 'qcrypto.ko*' -print -quit)
+test -n "$qcrypto"
+test -n "$(modinfo -F signer "$qcrypto")"
 grep -qx CONFIG_MODULE_SIG_ALL=y .config
 grep -qx 'CONFIG_EXTRA_FIRMWARE=""' .config
 test ! -d %{buildroot}/usr/lib/firmware
@@ -144,10 +173,14 @@ grep -Fq 'snd_soc_limit_volume(card, "SpkrLeft PA Volume", 6);' sound/soc/qcom/x
 grep -Fq 'snd_soc_limit_volume(card, "SpkrRight PA Volume", 6);' sound/soc/qcom/x1e80100.c
 
 %files
+/usr/lib/systemd/system-sleep/azurefin-glink-wake
 %license COPYING LICENSES/preferred/GPL-2.0
 /usr/lib/modules/*
 
 %changelog
+* Tue Dec 22 2026 Azurefin contributors - 7.4-2.0.16
+- Rebase sleep and RTC work onto 7.4 and add Romulus13 charger wake and DMIC fixes
+
 * Mon Nov 02 2026 Felix <felix@niederer.dev> - 7.4~rc1-1
 - Port the working 7.2 stack to upstream 7.4-rc1
 - Adapt QSPI resource callbacks and camera PHY graph bindings
