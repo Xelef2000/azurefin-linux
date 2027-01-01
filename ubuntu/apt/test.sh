@@ -4,13 +4,15 @@ cd "$(dirname "$0")/../.."
 site=$(realpath work/apt/current)
 opts=(--network none)
 if [[ ${1:-} == live ]]; then
-    opts=(-v "$(realpath /etc/ssl/certs/ca-certificates.crt):/etc/ssl/certs/ca-certificates.crt:ro")
+    install -m644 /etc/ssl/certs/ca-certificates.crt work/apt/ca.pem
+    opts=(-v "$PWD/work/apt/ca.pem:/etc/ssl/certs/ca-certificates.crt:ro,Z")
 fi
 podman run --rm "${opts[@]}" -v "$site:/site:ro,Z" -v "$PWD/work/apt/status:/status:ro,Z" \
     -e MODE="${1:-local}" docker.io/library/ubuntu:26.04 bash -ec '
     mkdir -p /etc/apt/keyrings /tmp/sources /tmp/download
     install -m644 /site/azurefin-archive-keyring.gpg /etc/apt/keyrings/
     cp /site/azurefin.sources /tmp/sources/
+    if [[ $MODE == live ]]; then echo "Acquire::https::CaInfo \"/etc/ssl/certs/ca-certificates.crt\";" > /etc/apt/apt.conf.d/98ca; fi
     if [[ $MODE != live ]]; then
         sed -i "s|^URIs:.*|URIs: file:/site/|" /tmp/sources/azurefin.sources
     fi
