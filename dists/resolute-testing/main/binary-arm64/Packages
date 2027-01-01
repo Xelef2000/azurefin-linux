@@ -1,0 +1,29 @@
+Package: linux-azurefin-romulus13
+Version: 7.4.0-2.0.16ubuntu1
+Architecture: arm64
+Section: kernel
+Priority: optional
+Maintainer: Azurefin contributors <felix@niederer.dev>
+Depends: linux-image-7.4.0-azurefin-2.0.16-ubuntu1 (= 7.4.0-2.0.16ubuntu1)
+Description: Azurefin testing kernels for Surface Laptop 7 Romulus13
+ Tracks experimental Ubuntu 26.04 ARM64 kernels. Requires dracut.
+ EFI images are unsigned. Keep a known-good Ubuntu kernel installed.
+Filename: pool/main/a/azurefin/linux-azurefin-romulus13_7.4.0-2.0.16ubuntu1_arm64.deb
+Size: 664
+SHA256: 53a85b0519823739075eb216135c1dcbdc8f75fb712cf47b5a3b33e5ded01f45
+
+Package: linux-image-7.4.0-azurefin-2.0.16-ubuntu1
+Version: 7.4.0-2.0.16ubuntu1
+Architecture: arm64
+Maintainer: Azurefin contributors <felix@niederer.dev>
+Section: kernel
+Priority: optional
+Depends: linux-base (>= 4.15), kmod, dracut
+Installed-Size: 131056
+Description: Experimental Azurefin kernel for Surface Laptop 7 (Romulus13)
+ Includes matching modules and device tree for Ubuntu 26.04 ARM64.
+ Unsigned EFI image. Device firmware and userspace services are separate.
+Filename: pool/main/a/azurefin/linux-image-7.4.0-azurefin-2.0.16-ubuntu1_7.4.0-2.0.16ubuntu1_arm64.deb
+Size: 80112688
+SHA256: 9171d55afea06d868141ba5e375605ff6ca50c226db5fa7b860089580c8b5f3a
+

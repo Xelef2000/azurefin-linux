@@ -1,0 +1,10 @@
+Origin: Azurefin
+Label: Azurefin Romulus13 testing
+Suite: resolute-testing
+Codename: resolute-testing
+Architectures: arm64
+Components: main
+Date: Fri, 01 Jan 2027 11:26:57 +0000
+SHA256:
+ b1d4156b0d22c73e4590c84cfcd64e10413db05125b352a4ada1a58ae877ea76             1287 main/binary-arm64/Packages
+ d72b50ecc61a8deb95da27002c86c11c63b9bca2fd1e2e0f31890c85f525d1cd              605 main/binary-arm64/Packages.gz

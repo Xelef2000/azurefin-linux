@@ -1,0 +1,6 @@
+Types: deb
+URIs: https://xelef2000.github.io/azurefin-linux/
+Suites: resolute-testing
+Components: main
+Architectures: arm64
+Signed-By: /etc/apt/keyrings/azurefin-archive-keyring.gpg
